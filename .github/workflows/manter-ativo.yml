@@ -28,5 +28,5 @@ jobs:
             sleep 30
           done
           echo "Nao consegui falar com o Supabase. Ele pode estar PAUSADO:"
-          echo "abra https://supabase.com/dashboard/project/phzaemtfoypxeaivjofy e clique em Resume project."
+          echo "abra https://supabase.com/dashboard/project/tmbsnpjlhmnfsmbnywrt e clique em Resume project."
           exit 1

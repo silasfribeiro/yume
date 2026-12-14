@@ -3,7 +3,7 @@
 import { sb, fotoSrc, guardarFoto } from './localdb.js';
 export { sb };
 
-export const S = { categorias: [], colecoes: [], locais: [], produtos: [], estoque: [], eventos: [], config: {} };
+export const S = { categorias: [], colecoes: [], locais: [], produtos: [], estoque: [], eventos: [], combos: [], despesas: [], config: {} };
 
 export async function q(p) {
   const { data, error } = await p;
@@ -23,7 +23,7 @@ export async function todos(build) {
 }
 
 export async function carregarTudo() {
-  const [categorias, colecoes, locais, produtos, estoque, eventos, conf] = await Promise.all([
+  const [categorias, colecoes, locais, produtos, estoque, eventos, conf, combos] = await Promise.all([
     q(sb.from('categorias').select('*').order('nome')),
     q(sb.from('colecoes').select('*').order('nome')),
     q(sb.from('locais').select('*').order('criado_em')),
@@ -31,8 +31,9 @@ export async function carregarTudo() {
     todos(() => sb.from('estoque_atual').select('*')),
     q(sb.from('eventos').select('*').order('data_inicio', { ascending: false, nullsFirst: false })),
     q(sb.from('configuracoes').select('*')),
+    q(sb.from('combos').select('*').order('nome')),
   ]);
-  Object.assign(S, { categorias, colecoes, locais, produtos: comFotos(produtos), estoque, eventos });
+  Object.assign(S, { categorias, colecoes, locais, produtos: comFotos(produtos), estoque, eventos, combos });
   S.config = Object.fromEntries(conf.map(c => [c.chave, c.valor]));
 }
 export async function recarregarEstoque() {

@@ -11,7 +11,7 @@
 //   Yume · backups/  → uma cópia por mês, no Drive de cada pessoa
 
 import { exportar, exportarBackup, merge, temNovidade, substituirEstado, aoMudar, kvGet, kvSet,
-  fotosUsadas, idsDeFotos, fotoBlob, guardarFoto } from './localdb.js';
+  fotosUsadas, idsDeFotos, fotoBlob, guardarFoto, VERSAO_DADOS, definirAutor } from './localdb.js';
 
 const cfgApp = window.APP_CONFIG || {};
 const CLIENT_ID = cfgApp.GOOGLE_CLIENT_ID || '';
@@ -42,6 +42,7 @@ async function salvarCfg() { await kvSet('drive', cfg); }
 let ligado = false;
 export async function iniciarDrive() {
   if (!cfg) cfg = (await kvGet('drive')) || null;
+  atualizarAutor();
   sujo = !!(await kvGet('sujo'));
   if (!ligado) {
     ligado = true;
@@ -74,6 +75,18 @@ export function tokenValido() {
 }
 const token = () => lerToken()?.t;
 export const emailGoogle = () => lerToken()?.email || cfg?.email || '';
+/** Primeiro nome de quem está usando (aparece em "quem fez"). */
+export function nomeUsuario() {
+  const n = lerToken()?.nome || cfg?.nome || localStorage.getItem('yume_nome') || '';
+  if (n) return n.split(' ')[0];
+  const e = emailGoogle();
+  return e ? e.split('@')[0] : '';
+}
+function atualizarAutor() {
+  const t = lerToken();
+  if (t?.nome) localStorage.setItem('yume_nome', t.nome);
+  definirAutor(nomeUsuario() || null);
+}
 
 /** Chame no início do app: se voltou do Google com o token, guarda e devolve para onde estava. */
 export async function tratarRetornoDoGoogle() {
@@ -90,6 +103,7 @@ export async function tratarRetornoDoGoogle() {
     const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + t.t } })).json();
     t.email = u.email; t.nome = u.name;
     localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
+    if (u.name) localStorage.setItem('yume_nome', u.name);
   } catch (_) {}
   return { ok: true, volta, acao: (() => { try { return JSON.parse(atob(p.get('state'))).acao; } catch (_) { return null; } })() };
 }
@@ -226,6 +240,10 @@ export async function sincronizar() {
         let precisaEnviar = sujo;
         if (String(m.version) !== String(cfg.versao)) {
           const remoto = await baixar(cfg.dadosId);
+          if ((remoto?.v || 1) > VERSAO_DADOS) {
+            setStatus('erro', 'Existe uma versão nova do Yume. Feche e abra o app para atualizar.');
+            return;
+          }
           const local = exportar();
           const junto = merge(local, remoto);
           if (temNovidade(junto, local)) await substituirEstado(junto);

@@ -1,6 +1,7 @@
 import { S, prod, estTotal, estoqueBaixo, box, est, vendasPeriodo } from './db.js';
 import { ic, esc, money, num, vazio, barrasEmpilhadas, $ } from './ui.js';
 import { escolherLocalVenda } from './pg-vendas.js';
+import { lucroReal } from './pg-despesas.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -17,6 +18,8 @@ export async function render(el, _, vivo) {
   const fatMes = doMes.reduce((s, v) => s + Number(v.total), 0);
   const unMes = itensMes.reduce((s, i) => s + i.quantidade, 0);
   const lucroMes = fatMes - itensMes.reduce((s, i) => s + i.quantidade * Number(i.custo_unit), 0);
+  const real = await lucroReal(iniMes, fim, doMes);
+  if (!vivo()) return;
 
   let valVenda = 0, valCusto = 0, unEst = 0;
   S.produtos.forEach(p => { const t = estTotal(p.id); if (t > 0) { unEst += t; valVenda += t * p.preco; valCusto += t * p.custo; } });
@@ -51,7 +54,7 @@ export async function render(el, _, vivo) {
       <a class="btn sec" href="#/box/contagem">${ic('clipboard')}Contagem do Box</a>
     </div>
     <div class="grid g4">
-      <div class="stat verde"><div class="lbl">Faturamento do mês</div><div class="num">${money(fatMes)}</div><div class="small">lucro bruto ${money(lucroMes)}</div></div>
+      <a class="stat verde" href="#/despesas" style="text-decoration:none;color:inherit"><div class="lbl">Faturamento do mês</div><div class="num">${money(fatMes)}</div><div class="small">lucro real ${money(real.lucro)} ›</div></a>
       <div class="stat"><div class="lbl">Itens vendidos no mês</div><div class="num">${num(unMes)}</div><div class="small">${doMes.length} venda(s)</div></div>
       <div class="stat"><div class="lbl">Estoque (preço de venda)</div><div class="num">${money(valVenda)}</div><div class="small">${num(unEst)} unidades</div></div>
       <div class="stat"><div class="lbl">Estoque (custo)</div><div class="num">${money(valCusto)}</div><div class="small">${S.produtos.filter(p => p.ativo).length} produtos ativos</div></div>
@@ -73,7 +76,7 @@ export async function render(el, _, vivo) {
       <div class="card"><h3>${ic('star')} Top 5 do mês</h3>
         ${top.length ? `<div class="list">${top.map(([id, r], i) => { const p = prod(id); return `<a class="li" href="#/produto/${id}" style="text-decoration:none"><b style="width:18px">${i + 1}</b><div class="thumb">${p?.foto_url ? `<img src="${esc(p.foto_url)}">` : ic('image')}</div><div class="grow"><b>${esc(p?.nome || '—')}</b><div class="small muted">${money(r.v)}</div></div><span class="badge">${r.q} un.</span></a>`; }).join('')}</div>` : '<p class="muted small">Nenhuma venda este mês ainda.</p>'}
       </div>
-      <div class="card"><h3>${ic('alert')} Estoque baixo</h3>
+      <div class="card"><div class="row between"><h3>${ic('alert')} Estoque baixo</h3><a class="btn ghost sm" href="#/produzir">O que produzir ›</a></div>
         ${baixos.length ? `<div class="list">${baixos.slice(0, 8).map(p => `<a class="li" href="#/produto/${p.id}" style="text-decoration:none"><div class="thumb">${p.foto_url ? `<img src="${esc(p.foto_url)}">` : ic('image')}</div><div class="grow"><b>${esc(p.nome)}</b><div class="small muted">mínimo ${p.estoque_minimo}</div></div><span class="badge manteiga">${estTotal(p.id)} un.</span></a>`).join('')}</div>${baixos.length > 8 ? `<p class="small muted">+ ${baixos.length - 8} outros</p>` : ''}`
       : `<p class="muted small">Tudo certo por aqui ✨${S.produtos.length ? '<br>Dica: defina o "estoque mínimo" de cada produto para receber alertas.' : ''}</p>`}
       </div>

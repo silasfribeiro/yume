@@ -1,6 +1,8 @@
 import { sb, S, q, prod, cat, est, atelie, localDoEvento, recarregarEstoque, carregarTudo, vendasPeriodo, pagNome } from './db.js';
 import { ic, esc, money, num, toast, modal, confirmar, vazio, dataBR, parseNum, loading, $ } from './ui.js';
 import { abrirTransferencia } from './pg-movimentar.js';
+import { editarDespesa, CATEGORIAS_DESPESA } from './pg-despesas.js';
+import { sugestaoMala } from './planejamento.js';
 
 const statusNome = { planejado: 'Planejado', aberto: 'Acontecendo', fechado: 'Fechado' };
 
@@ -57,7 +59,10 @@ export async function renderDetalhe(el, id, vivo) {
   const itens = vendas.flatMap(v => v.venda_itens);
   const fat = vendas.reduce((s, v) => s + Number(v.total), 0);
   const custoProd = itens.reduce((s, i) => s + i.quantidade * Number(i.custo_unit), 0);
-  const lucro = fat - custoProd - Number(ev.custo_mesa || 0);
+  const despEv = await q(sb.from('despesas').select('*').eq('evento_id', ev.id));
+  if (!vivo()) return;
+  const totDesp = despEv.reduce((s, d) => s + Number(d.valor), 0);
+  const lucro = fat - custoProd - Number(ev.custo_mesa || 0) - totDesp;
   const un = itens.reduce((s, i) => s + i.quantidade, 0);
   const mala = L ? S.estoque.filter(e => e.local_id === L.id && e.quantidade > 0) : [];
   const unMala = mala.reduce((s, e) => s + e.quantidade, 0);
@@ -97,8 +102,8 @@ export async function renderDetalhe(el, id, vivo) {
 
     <div class="grid g4" style="margin-top:14px">
       <div class="stat verde"><div class="lbl">Faturamento</div><div class="num">${money(fat)}</div><div class="small">${vendas.length} vendas · ${un} itens</div></div>
-      <div class="stat ${lucro >= 0 ? '' : 'destaque'}"><div class="lbl">Lucro</div><div class="num">${money(lucro)}</div><div class="small">menos produtos e mesa</div></div>
-      <div class="stat"><div class="lbl">Custo da mesa</div><div class="num">${money(ev.custo_mesa)}</div></div>
+      <div class="stat ${lucro >= 0 ? '' : 'destaque'}"><div class="lbl">Lucro</div><div class="num">${money(lucro)}</div><div class="small">menos produtos, mesa e despesas</div></div>
+      <div class="stat"><div class="lbl">Mesa + despesas</div><div class="num">${money(Number(ev.custo_mesa || 0) + totDesp)}</div><div class="small">mesa ${money(ev.custo_mesa)}${totDesp ? ` · despesas ${money(totDesp)}` : ''}</div></div>
       <div class="stat"><div class="lbl">Ticket médio</div><div class="num">${money(vendas.length ? fat / vendas.length : 0)}</div></div>
     </div>
 
@@ -110,14 +115,34 @@ export async function renderDetalhe(el, id, vivo) {
         ${mala.length ? `<div class="card"><h3>Ainda na mala</h3>${mala.map(e => `<div class="li"><span class="grow">${esc(prod(e.produto_id)?.nome || '')}</span><b>${e.quantidade}</b></div>`).join('')}</div>` : ''}
       </div>
     </div>
+    <div class="card" style="margin-top:14px"><div class="row between"><h3>Despesas do evento</h3><button class="btn sm sec" id="addDesp">${ic('plus')}Lançar despesa</button></div>
+      ${despEv.length ? `<div class="list">${despEv.map(d => `<div class="li" data-desp="${d.id}" style="cursor:pointer"><div class="grow"><b>${esc(d.descricao || CATEGORIAS_DESPESA[d.categoria] || '')}</b><div class="small muted">${CATEGORIAS_DESPESA[d.categoria] || ''}${d.criado_por ? ' · ' + esc(d.criado_por) : ''}</div></div><b>${money(d.valor)}</b></div>`).join('')}</div>`
+      : '<p class="small muted" style="margin-bottom:0">Transporte, hospedagem, alimentação, displays… entram no lucro do evento.</p>'}</div>
     ${comp}
     ${ev.observacoes ? `<div class="card" style="margin-top:14px"><h3>Observações</h3><p style="white-space:pre-wrap;margin:6px 0 0">${esc(ev.observacoes)}</p></div>` : ''}
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost sm" id="del" style="color:var(--erro)">${ic('trash')}Excluir evento</button></div>`;
 
   $('#ed', el).onclick = () => formEvento(ev);
+  $('#addDesp', el).onclick = () => editarDespesa(null, () => window.rotear(), ev.id);
+  el.querySelectorAll('[data-desp]').forEach(li => li.onclick = () => editarDespesa(despEv.find(d => d.id === li.dataset.desp), () => window.rotear()));
   const mb = $('#mala', el); if (mb) mb.onclick = async () => {
-    if (ev.status === 'planejado') { await q(sb.from('eventos').update({ status: 'aberto' }).eq('id', ev.id)); ev.status = 'aberto'; }
-    abrirTransferencia(A?.id, L.id);
+    const abrir = async (itens = {}) => {
+      if (ev.status === 'planejado') { await q(sb.from('eventos').update({ status: 'aberto' }).eq('id', ev.id)); ev.status = 'aberto'; }
+      abrirTransferencia(A?.id, L.id, itens);
+    };
+    const sug = await sugestaoMala(ev.id);
+    if (!sug.eventos || !sug.unidades) return abrir();
+    modal(`<div class="mh"><h2>Sugestão para a mala</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
+      <p class="muted" style="margin-top:0">Com base no que vendeu nos últimos <b>${sug.eventos}</b> evento(s), com 25% de folga: <b>${num(sug.unidades)}</b> unidade(s) de ${Object.keys(sug.itens).length} produto(s).</p>
+      <div class="list" style="max-height:260px;overflow:auto">${Object.entries(sug.itens).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<div class="li"><span class="grow">${esc(prod(id)?.nome || '')}</span><b>${n}</b></div>`).join('')}</div>
+      ${sug.faltando.length ? `<p class="small" style="margin-top:10px">⚠️ Não tem o suficiente no estoque: ${sug.faltando.slice(0, 6).map(f => `${esc(f.p.nome)} (faltam ${f.faltam})`).join(', ')}${sug.faltando.length > 6 ? '…' : ''}. Veja <a href="#/produzir">O que produzir</a>.</p>` : ''}
+      <p class="small muted">Na próxima tela dá para mudar as quantidades antes de confirmar.</p>
+      <div class="grid g2"><button class="btn" id="usar">${ic('check')}Usar a sugestão</button><button class="btn sec" id="zero">Montar do zero</button></div>`, {
+      onMount: (m, close) => {
+        $('#usar', m).onclick = () => { close(); abrir(sug.itens); };
+        $('#zero', m).onclick = () => { close(); abrir(); };
+      },
+    });
   };
   const cx = el.querySelector(`a[href="#/caixa/${L?.id}"]`);
   if (cx && ev.status === 'planejado') cx.addEventListener('click', () => { q(sb.from('eventos').update({ status: 'aberto' }).eq('id', ev.id)); ev.status = 'aberto'; });

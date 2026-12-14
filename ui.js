@@ -137,13 +137,13 @@ export function csv(linhas) {
 }
 
 // Redimensiona imagem antes do upload (economiza espaço no plano grátis)
-export async function redimensionar(file, max = 900) {
+export async function redimensionar(file, max = 720) {
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
   const esc = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+  return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.78));
 }
 
 // Gráfico de barras empilhadas simples em SVG

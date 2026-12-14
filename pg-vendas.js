@@ -44,7 +44,7 @@ export function escolherLocalVenda() {
 export async function render(el, _, vivo) {
   el.innerHTML = `
     <div class="page-head"><h1>Vendas</h1>
-      <div class="row"><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
+      <div class="row"><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
     <div id="per"></div>
     <div class="row field">
       <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -85,7 +85,7 @@ export async function render(el, _, vivo) {
           const qtd = v.venda_itens.reduce((s, i) => s + i.quantidade, 0);
           return `<div class="li" data-v="${v.id}" style="cursor:pointer">
             <div class="grow"><div class="row" style="gap:6px"><b>${money(v.total)}</b><span class="badge ${v.canal === 'box' ? 'oliva' : v.canal === 'evento' ? '' : 'manteiga'}">${esc(loc(v.local_id)?.nome || canalNome[v.canal])}${v.canal === 'online' ? ' · online' : ''}</span>${v.origem === 'contagem' ? '<span class="badge nevoa">contagem</span>' : ''}</div>
-            <div class="small muted">${dataHoraBR(v.data)} · ${qtd} item(ns) · ${pagNome[v.forma_pagamento] || v.forma_pagamento || ''}</div></div>${ic('receipt')}</div>`;
+            <div class="small muted">${dataHoraBR(v.data)} · ${qtd} item(ns) · ${pagNome[v.forma_pagamento] || v.forma_pagamento || ''}${v.criado_por ? ` · ${esc(v.criado_por)}` : ''}</div></div>${ic('receipt')}</div>`;
         }).join('')}</div>` : vazio('Nenhuma venda nesse período.', 'receipt')}
       </div>`;
     $('#res', el).querySelectorAll('[data-v]').forEach(li => li.onclick = () => detalhe(vendas.find(v => v.id === li.dataset.v)));
@@ -93,10 +93,11 @@ export async function render(el, _, vivo) {
 
   const detalhe = (v) => {
     modal(`<div class="mh"><h2>Venda</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
-      <p class="muted" style="margin-top:0">${dataHoraBR(v.data)} · ${esc(loc(v.local_id)?.nome || canalNome[v.canal])} · ${pagNome[v.forma_pagamento] || ''}</p>
+      <p class="muted" style="margin-top:0">${dataHoraBR(v.data)} · ${esc(loc(v.local_id)?.nome || canalNome[v.canal])} · ${pagNome[v.forma_pagamento] || ''}${v.criado_por ? `<br>Registrada por <b>${esc(v.criado_por)}</b>` : ''}</p>
       <table class="t"><thead><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Preço</th><th class="r">Subtotal</th></tr></thead><tbody>
       ${v.venda_itens.map(i => `<tr><td>${esc(prod(i.produto_id)?.nome || '(produto excluído)')}</td><td class="r">${i.quantidade}</td><td class="r">${money(i.preco_unit)}</td><td class="r">${money(i.quantidade * i.preco_unit)}</td></tr>`).join('')}
       </tbody></table>
+      ${Number(v.desconto_combo) ? `<p class="r" style="text-align:right">Combo${v.combos ? ` (${esc(v.combos)})` : ''}: −${money(v.desconto_combo)}</p>` : ''}
       ${Number(v.desconto) ? `<p class="r" style="text-align:right">Desconto: −${money(v.desconto)}</p>` : ''}
       <div class="row between" style="margin:12px 0"><span class="muted">Total</span><span class="num" style="font-size:1.4rem">${money(v.total)}</span></div>
       ${v.observacao ? `<p class="small">${esc(v.observacao)}</p>` : ''}
@@ -117,12 +118,12 @@ export async function render(el, _, vivo) {
   $('#fpag', el).onchange = e => { estado.pag = e.target.value; carregar(); };
   $('#nova', el).onclick = escolherLocalVenda;
   $('#exp', el).onclick = () => {
-    const linhas = [['Data', 'Local', 'Canal', 'Pagamento', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Subtotal', 'Custo unit.', 'Desconto da venda', 'Total da venda', 'Origem']];
+    const linhas = [['Data', 'Local', 'Canal', 'Pagamento', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Subtotal', 'Custo unit.', 'Desconto da venda', 'Total da venda', 'Origem', 'Registrada por']];
     vendas.forEach(v => v.venda_itens.forEach(i => {
       const p = prod(i.produto_id);
       linhas.push([dataHoraBR(v.data), loc(v.local_id)?.nome, canalNome[v.canal], pagNome[v.forma_pagamento], p?.nome, cat(p?.categoria_id)?.nome, i.quantidade,
         String(i.preco_unit).replace('.', ','), (i.quantidade * i.preco_unit).toFixed(2).replace('.', ','), String(i.custo_unit).replace('.', ','),
-        String(v.desconto).replace('.', ','), String(v.total).replace('.', ','), v.origem]);
+        String((Number(v.desconto) || 0) + (Number(v.desconto_combo) || 0)).replace('.', ','), String(v.total).replace('.', ','), v.origem, v.criado_por || '']);
     }));
     baixarArquivo(`vendas-yume-${diaISO()}.csv`, csv(linhas));
   };

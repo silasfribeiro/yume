@@ -35,6 +35,7 @@ export async function renderLista(el) {
   el.innerHTML = `
     <div class="page-head"><h1>Produtos</h1>
       <div class="row">
+        <a class="btn sec sm" href="#/produzir">${ic('clipboard')}O que produzir</a>
         <a class="btn sec sm" href="#/movimentar">${ic('swap')}Movimentar</a>
         <button class="btn sec sm" id="exp">${ic('download')}CSV</button>
         <button class="btn sm" id="novo">${ic('plus')}Novo</button>
@@ -328,6 +329,6 @@ export async function renderDetalhe(el, id, vivo) {
       const o = loc(m.origem_id)?.nome, d = loc(m.destino_id)?.nome;
       const det = m.tipo === 'transferencia' ? `${esc(o || '?')} → ${esc(d || '?')}` : m.tipo === 'venda' ? `${esc(o || canalNome[m.vendas?.canal] || '')}` : esc(d || o || '');
       const sinal = m.tipo === 'transferencia' ? '' : m.destino_id ? '+' : '−';
-      return `<tr><td class="small">${dataHoraBR(m.criado_em)}</td><td><span class="badge ${m.tipo === 'venda' ? '' : 'nevoa'}">${tipoNome[m.tipo]}</span></td><td class="small">${det}${m.observacao ? ` <span class="muted">· ${esc(m.observacao)}</span>` : ''}</td><td class="r"><b>${sinal}${m.quantidade}</b></td></tr>`;
+      return `<tr><td class="small">${dataHoraBR(m.criado_em)}</td><td><span class="badge ${m.tipo === 'venda' ? '' : 'nevoa'}">${tipoNome[m.tipo]}</span></td><td class="small">${det}${m.observacao ? ` <span class="muted">· ${esc(m.observacao)}</span>` : ''}${m.criado_por ? ` <span class="muted">· ${esc(m.criado_por)}</span>` : ''}</td><td class="r"><b>${sinal}${m.quantidade}</b></td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="muted small">Nenhuma movimentação ainda.</p>';
 }

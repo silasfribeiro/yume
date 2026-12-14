@@ -4,6 +4,7 @@ import { importarArquivo } from './backup.js';
 import { googleConfigurado, conectado, configDrive, tokenValido, emailGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync,
   aoMudarStatus, convidar, linkDeConvite, listarEquipe, removerDaEquipe, desconectar } from './drive.js';
 import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $ } from './ui.js';
+import { cartaoCombos, ligarCombos } from './pg-combos.js';
 
 const CORES = ['#A6C969', '#CADBB7', '#FEE398', '#EFF2EE', '#F6F1DB', '#D9C2E0', '#F4C7C3', '#BFD8E8'];
 
@@ -63,6 +64,7 @@ export async function render(el) {
           <div class="list">${locais.map(l => `<div class="li"><div class="grow"><b>${esc(l.nome)}</b>${l.ativo === false ? ' <span class="badge nevoa">inativo</span>' : ''}<div class="small muted">${tipoNome[l.tipo]}</div></div>
             <button class="btn ghost icon-only" data-ed="locais" data-id="${l.id}">${ic('edit')}</button>${l.tipo === 'outro' ? `<button class="btn ghost icon-only" data-del="locais" data-id="${l.id}">${ic('trash')}</button>` : ''}</div>`).join('')}</div>
           <p class="small muted" style="margin-bottom:0">Os custos do Box (aluguel/comissão) ficam na tela do Box.</p></div>
+        ${cartaoCombos()}
         <div class="card" id="nuvem"></div>
         <div class="card"><h3>📱 App para Android</h3>
           <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia. Ele se atualiza sozinho. No iPhone: abra no Safari › Compartilhar › Adicionar à Tela de Início.</p>
@@ -76,6 +78,7 @@ export async function render(el) {
       </div>
     </div>`;
 
+  ligarCombos(el);
   const lista = t => t === 'categorias' ? S.categorias : t === 'colecoes' ? S.colecoes : S.locais;
   const campos = t => t === 'categorias' ? ['cor'] : t === 'colecoes' ? ['descricao'] : [];
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => editar(b.dataset.add, null, campos(b.dataset.add)));

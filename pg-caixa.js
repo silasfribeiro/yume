@@ -1,5 +1,6 @@
 import { sb, S, q, cat, loc, est, prod, canalDoLocal, recarregarEstoque, pagNome } from './db.js';
 import { ic, esc, money, num, toast, modal, vazio, parseNum, $ } from './ui.js';
+import { aplicarCombos, textoCombos } from './combos.js';
 
 export async function render(el, localId, vivo) {
   const local = loc(localId);
@@ -49,10 +50,11 @@ export async function render(el, localId, vivo) {
   let barra = document.createElement('div'); barra.className = 'cart-bar'; document.body.appendChild(barra);
   const atualizarBarra = () => {
     const itens = Object.entries(carrinho).filter(([, v]) => v > 0);
-    const total = itens.reduce((s, [id, v]) => s + v * prod(id).preco, 0);
+    const cb = aplicarCombos(carrinho);
+    const total = itens.reduce((s, [id, v]) => s + v * prod(id).preco, 0) - cb.desconto;
     const un = itens.reduce((s, [, v]) => s + v, 0);
     barra.innerHTML = `<button class="btn ghost" id="ver" style="color:var(--creme);padding:0" ${un ? '' : 'disabled'}>${ic('cart')}</button>
-      <div class="grow"><div class="num">${money(total)}</div><div class="small">${un} item(ns)</div></div>
+      <div class="grow"><div class="num">${money(total)}</div><div class="small">${un} item(ns)${cb.desconto ? ` · combo −${money(cb.desconto)}` : ''}</div></div>
       ${un ? `<button class="btn ghost sm" id="limpar" style="color:var(--creme)">Limpar</button>` : ''}
       <button class="btn folha" id="fin" ${un ? '' : 'disabled'}>Finalizar</button>`;
     const l = $('#limpar', barra); if (l) l.onclick = () => { for (const k in carrinho) delete carrinho[k]; desenhar(); atualizarBarra(); };
@@ -77,16 +79,34 @@ export async function render(el, localId, vivo) {
       <label class="f">Forma de pagamento</label>
       <div class="chips field" id="pags">${Object.entries(pagNome).map(([k, n]) => `<button type="button" class="chip ${k === pag ? 'on' : ''}" data-p="${k}">${n}</button>`).join('')}</div>
       <div class="field"><input class="in" id="obs" placeholder="Observação (opcional)"></div>
-      <div class="row between" style="margin:8px 0 14px"><span class="muted">Total</span><span class="num" style="font-size:1.6rem" id="tot">${money(sub)}</span></div>
+      <div id="cmb"></div>
+      <div class="row between" style="margin:8px 0 6px"><span class="muted">Total</span><span class="num" style="font-size:1.6rem" id="tot">${money(sub)}</span></div>
+      <div id="troco" style="display:none" class="grid g2">
+        <div class="field"><label class="f">Recebido em dinheiro (R$)</label><input class="in" id="receb" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field"><label class="f">Troco</label><div class="num" id="trc" style="font-size:1.4rem;padding-top:6px">—</div></div>
+      </div>
+      <div style="height:8px"></div>
       <button class="btn full" id="ok">${ic('check')}Confirmar venda</button>`, {
       onMount: (m, close) => {
         const agora = new Date(); agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset());
         $('#dt', m).value = agora.toISOString().slice(0, 16);
+        let totalAtual = 0;
+        const calcTroco = () => {
+          $('#troco', m).style.display = pag === 'dinheiro' ? '' : 'none';
+          const r = parseNum($('#receb', m).value);
+          $('#trc', m).textContent = r ? (r >= totalAtual ? money(r - totalAtual) : `faltam ${money(totalAtual - r)}`) : '—';
+        };
         const recalcular = () => {
           const s = Object.entries(carrinho).reduce((a, [id, v]) => a + v * prod(id).preco, 0);
-          $('#tot', m).textContent = money(Math.max(0, s - parseNum($('#desc', m).value)));
+          const cb = aplicarCombos(carrinho);
+          $('#cmb', m).innerHTML = cb.aplicados.map(a => `<div class="row between small" style="margin:4px 0"><span>${ic('star')} ${esc(a.combo.nome)}${a.vezes > 1 ? ` ×${a.vezes}` : ''}</span><b>−${money(a.economia)}</b></div>`).join('');
+          totalAtual = Math.max(0, s - cb.desconto - parseNum($('#desc', m).value));
+          $('#tot', m).textContent = money(totalAtual);
+          calcTroco();
         };
+        $('#receb', m).oninput = calcTroco;
         $('#desc', m).oninput = recalcular;
+        recalcular();
         $('#itens', m).onclick = e => {
           const b = e.target.closest('[data-d]'); if (!b) return;
           const li = b.closest('[data-id]'); const id = li.dataset.id;
@@ -96,16 +116,18 @@ export async function render(el, localId, vivo) {
           li.querySelector('b:last-child').textContent = money(nv * prod(id).preco);
           recalcular(); desenhar(); atualizarBarra();
         };
-        $('#pags', m).onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; pag = b.dataset.p; $('#pags', m).querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
+        $('#pags', m).onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; pag = b.dataset.p; $('#pags', m).querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); calcTroco(); };
         $('#ok', m).onclick = async () => {
           const its = Object.entries(carrinho).filter(([, v]) => v > 0);
           if (!its.length) { close(); return; }
           const b = $('#ok', m); b.disabled = true; b.textContent = 'Registrando...';
           try {
             const dt = $('#dt', m).value ? new Date($('#dt', m).value) : new Date();
+            const cb = aplicarCombos(carrinho);
             await q(sb.rpc('registrar_venda', { p: {
               local_id: local.id, canal, evento_id: evento?.id || null, forma_pagamento: pag,
-              desconto: parseNum($('#desc', m).value), origem: 'caixa', observacao: $('#obs', m).value || null,
+              desconto: parseNum($('#desc', m).value), desconto_combo: cb.desconto, combos: cb.aplicados.length ? textoCombos(cb.aplicados) : null,
+              origem: 'caixa', observacao: $('#obs', m).value || null,
               data: dt.toISOString(),
               itens: its.map(([id, v]) => ({ produto_id: id, quantidade: v, preco_unit: prod(id).preco })) } }));
             await recarregarEstoque();

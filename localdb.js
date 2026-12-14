@@ -9,7 +9,10 @@
 // juntar os dados de dois aparelhos sem perder nada (ver merge()).
 
 const DB_NAME = 'yume';
-const TABELAS = ['categorias', 'colecoes', 'eventos', 'locais', 'produtos', 'vendas', 'venda_itens', 'movimentacoes', 'contagens', 'configuracoes'];
+const TABELAS = ['categorias', 'colecoes', 'eventos', 'locais', 'produtos', 'vendas', 'venda_itens', 'movimentacoes', 'contagens', 'configuracoes', 'despesas', 'combos'];
+// Sobe quando o formato dos dados muda. Um aparelho com app mais antigo não envia nada
+// para o Drive se os dados de lá forem de uma versão mais nova (evita perder informação).
+export const VERSAO_DADOS = 2;
 const CHAVE = { configuracoes: 'chave' };
 const UNICOS = { categorias: 'nome', colecoes: 'nome' };
 
@@ -21,7 +24,14 @@ const PADROES = {
   vendas: { canal: 'atelie', forma_pagamento: 'pix', desconto: 0, total: 0, origem: 'manual' },
   venda_itens: { preco_unit: 0, custo_unit: 0 },
   contagens: { itens_vendidos: 0, total: 0 },
+  despesas: { valor: 0, categoria: 'material' },
+  combos: { ativo: true, quantidade: 2, preco: 0, categoria_ids: [] },
 };
+
+// Quem está usando o app (primeiro nome da conta Google), gravado em cada registro.
+let autor = null;
+export function definirAutor(nome) { autor = nome || null; }
+export const autorAtual = () => autor;
 
 let estado = vazio();
 let ouvintes = [];
@@ -29,7 +39,7 @@ let ouvintes = [];
 function vazio() {
   const t = {};
   for (const n of TABELAS) t[n] = {};
-  return { t, del: {}, criado_em: new Date().toISOString() };
+  return { t, del: {}, v: VERSAO_DADOS, criado_em: new Date().toISOString() };
 }
 
 const agora = () => Date.now();
@@ -140,6 +150,7 @@ function inserirLinha(t, dados) {
   const row = { ...(PADROES[t] || {}), ...copia(dados) };
   if (!CHAVE[t]) row.id = row.id || uuid();
   if (t !== 'configuracoes') row.criado_em = row.criado_em || new Date().toISOString();
+  if (autor && !row.criado_por && t !== 'configuracoes') row.criado_por = autor;
   if (t === 'vendas') row.data = row.data || new Date().toISOString();
   if (t === 'produtos') row.foto_url = refDaFoto(row.foto_url);
   const u = UNICOS[t];
@@ -157,6 +168,7 @@ function inserirLinha(t, dados) {
 function atualizarLinha(t, row, mud) {
   const novo = { ...row, ...copia(mud) };
   if (t === 'produtos' && 'foto_url' in mud) novo.foto_url = refDaFoto(novo.foto_url);
+  if (autor && t !== 'configuracoes') novo.alterado_por = autor;
   const u = UNICOS[t];
   if (u && u in mud && vivas(t).some(r => r.id !== row.id && String(r[u]).toLowerCase() === String(novo[u]).toLowerCase())) {
     throw new ErroBanco(`duplicate key value (${u})`);
@@ -178,6 +190,7 @@ function excluirLinha(t, row) {
     if (locs.some(l => temMov(l.id))) throw new ErroBanco('violates foreign key constraint (movimentacoes)');
     for (const l of locs) excluirLinha('locais', l);
     for (const v of vivas('vendas').filter(v => v.evento_id === id)) gravar('vendas', { ...v, evento_id: null });
+    for (const d of vivas('despesas').filter(d => d.evento_id === id)) gravar('despesas', { ...d, evento_id: null });
   }
   if (t === 'locais') {
     for (const c of vivas('contagens').filter(c => c.local_id === id)) apagar('contagens', c.id);
@@ -325,6 +338,8 @@ const RPC = {
       evento_id: p.evento_id || null,
       forma_pagamento: p.forma_pagamento || 'pix',
       desconto: Number(p.desconto) || 0,
+      desconto_combo: Number(p.desconto_combo) || 0,
+      combos: p.combos || null,
       origem: p.origem || 'manual',
       observacao: p.observacao ?? null,
     });
@@ -337,7 +352,7 @@ const RPC = {
       inserirLinha('movimentacoes', { produto_id: it.produto_id, tipo: 'venda', quantidade: qtd, origem_id: venda.local_id, destino_id: null, venda_id: venda.id, observacao: null, criado_em: venda.data });
       total += qtd * (Number(it.preco_unit) || 0);
     }
-    gravar('vendas', { ...estado.t.vendas[venda.id], total: Math.max(Math.round((total - (Number(p.desconto) || 0)) * 100) / 100, 0) });
+    gravar('vendas', { ...estado.t.vendas[venda.id], total: Math.max(Math.round((total - (Number(p.desconto) || 0) - (Number(p.desconto_combo) || 0)) * 100) / 100, 0) });
     return venda.id;
   },
   registrar_movimentos({ p }) {
@@ -475,9 +490,13 @@ export async function substituirEstado(e) {
  * as alterações feitas antes dela. Vendas e movimentações têm id próprio, então as
  * vendas dos dois aparelhos sempre se somam.
  */
+const tabelasDe = (...es) => [...new Set([...TABELAS, ...es.flatMap(e => Object.keys(e?.t || {}))])];
+
 export function merge(a, b) {
   const out = vazio();
-  for (const n of TABELAS) {
+  out.v = Math.max(a.v || 1, b.v || 1, VERSAO_DADOS);
+  for (const n of tabelasDe(a, b)) {
+    out.t[n] = out.t[n] || {};
     const delA = a.del?.[n] || {}, delB = b.del?.[n] || {};
     const dels = { ...delA };
     for (const [id, ts] of Object.entries(delB)) dels[id] = Math.max(dels[id] || 0, ts);
@@ -496,7 +515,8 @@ export function merge(a, b) {
 
 /** true se [base] não tem alguma coisa que [local] tem (aí é preciso enviar). */
 export function temNovidade(local, base) {
-  for (const n of TABELAS) {
+  if ((local.v || 1) > (base.v || 1)) return true;
+  for (const n of tabelasDe(local)) {
     for (const [id, r] of Object.entries(local.t[n] || {})) {
       const o = base.t?.[n]?.[id];
       if (!o || (o._m || 0) < (r._m || 0)) return true;

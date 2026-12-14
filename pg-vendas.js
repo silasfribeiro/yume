@@ -45,8 +45,8 @@ export async function render(el, _, vivo) {
   el.innerHTML = `
     <div class="page-head"><h1>Vendas</h1>
       <div class="row"><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
-    <div id="per"></div>
-    <div class="row field">
+    <div class="row filtros-linha" style="align-items:flex-end;gap:10px">
+      <div id="per"></div>
       <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <select class="in" id="fpag" style="max-width:200px"><option value="">Todas as formas</option>${Object.entries(pagNome).map(([k, n]) => `<option value="${k}" ${estado.pag === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
     </div>

@@ -1,5 +1,5 @@
 // Relatório completo em Excel (.xlsx), gerado no próprio aparelho
-import { sb, S, todos, cat, col, loc, prod, est, estTotal, box, confNum, canalNome, pagNome } from './db.js';
+import { sb, S, todos, cat, col, loc, prod, est, estTotal, box, custosDoBox, confNum, canalNome, pagNome } from './db.js';
 
 const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 const BRL = '"R$" #,##0.00';
@@ -43,7 +43,6 @@ export async function gerarRelatorio() {
     todos(() => sb.from('eventos').select('*').order('data_inicio')),
   ]);
   const hoje = new Date();
-  const B = box();
   const wb = XLSX.utils.book_new();
   const itens = vendas.flatMap(v => v.venda_itens.map(i => ({ ...i, v })));
   const lucroItem = i => i.quantidade * (Number(i.preco_unit) - Number(i.custo_unit));
@@ -97,8 +96,8 @@ export async function gerarRelatorio() {
     ['BOX', ''],
     ['Faturamento no Box (total)', r2(somaFat(vendas.filter(v => v.canal === 'box')))],
     ['Faturamento no Box (mês)', r2(somaFat(vMes.filter(v => v.canal === 'box')))],
-    ['Aluguel mensal configurado', confNum('box_aluguel')],
-    ['Comissão configurada (%)', confNum('box_comissao_pct')],
+    ['Aluguel mensal configurado', S.locais.filter(l => l.tipo === 'box' && l.ativo !== false).reduce((t, b) => t + custosDoBox(b).aluguel, 0)],
+    ['Comissão configurada (%)', S.locais.filter(l => l.tipo === 'box' && l.ativo !== false).map(b => custosDoBox(b).comissao).join(' / ') || 0],
   ];
   const linhasDinheiro = new Set(['Valor do estoque (preço de venda)', 'Valor do estoque (custo)', 'Faturamento no mês', 'Lucro bruto no mês', 'Faturamento no ano', 'Lucro bruto no ano', 'Faturamento total (desde o início)', 'Lucro bruto total', 'Ticket médio', 'Faturamento em eventos', 'Custo total de mesas', 'Faturamento no Box (total)', 'Faturamento no Box (mês)', 'Aluguel mensal configurado', ...canais.map(c => canalNome[c])]);
   const wsResumo = aba(XLSX, resumo, { larguras: [40, 22] });
@@ -146,8 +145,9 @@ export async function gerarRelatorio() {
     [dataBR(i.v.data), canalNome[i.v.canal], pagNome[i.v.forma_pagamento] || i.v.forma_pagamento || '', prod(i.produto_id)?.nome || '(excluído)', i.quantidade, r2(i.preco_unit), r2(i.quantidade * i.preco_unit), r2(lucroItem(i))])];
   XLSX.utils.book_append_sheet(wb, aba(XLSX, vdLinhas, { dinheiro: [5, 6, 7] }), 'Direta e online');
 
-  // ---------- Box ----------
-  if (B) {
+  // ---------- Box (uma aba por Box que tem ou teve movimento) ----------
+  const listaBox = S.locais.filter(l => l.tipo === 'box' && (l.ativo !== false || itens.some(i => i.v.local_id === l.id)));
+  for (const B of listaBox) {
     const limite = confNum('encalhado_dias', 30);
     const ult = {}, prim = {};
     movs.forEach(m => {
@@ -167,7 +167,7 @@ export async function gerarRelatorio() {
         const sit = noBox <= 0 ? 'acabou no Box' : (dias !== '' && dias >= limite) ? 'encalhado' : q30 > 0 ? 'vendendo' : '—';
         return [p?.nome || '(excluído)', noBox, q, q30, r2(fat), (q + noBox) ? q / (q + noBox) : 0, ult[id] ? dataBR(ult[id]) : 'nunca', dias, sit];
       }).sort((a, b) => b[2] - a[2])];
-    XLSX.utils.book_append_sheet(wb, aba(XLSX, boxLinhas, { dinheiro: [4], pct: [5] }), 'Box');
+    XLSX.utils.book_append_sheet(wb, aba(XLSX, boxLinhas, { dinheiro: [4], pct: [5] }), listaBox.length > 1 ? B.nome.replace(/[\\/?*[\]:]/g, '').slice(0, 31) : 'Box');
   }
 
   // ---------- Eventos ----------

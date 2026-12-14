@@ -117,6 +117,6 @@ export function renderLocais(el) {
     <div class="list">${[...locais, ...eventosComMala].map(l => { const r = resumo(l.id); return `<div class="li"><div class="grow"><b>${esc(l.nome)}</b>${l.ativo === false ? ' <span class="badge nevoa">inativo</span>' : ''}
       <div class="small muted">${l.tipo === 'evento' ? 'Mala do evento' : tipoNome[l.tipo]} · ${num(r.un)} un. · ${money(r.venda)} em preço de venda · ${money(r.custo)} de custo</div></div>
       ${l.tipo !== 'evento' ? `<button class="btn ghost icon-only" data-ed="${l.id}">${ic('edit')}</button>` : ''}${l.tipo === 'outro' ? `<button class="btn ghost icon-only" data-del="${l.id}">${ic('trash')}</button>` : ''}</div>`; }).join('')}</div>
-    <p class="small muted" style="margin-bottom:0">Os custos do Box (aluguel e comissão) ficam na tela do Box.</p>`);
+    <p class="small muted" style="margin-bottom:0">Para criar, renomear ou encerrar um Box e ajustar aluguel e comissão, use a tela <a href="#/box">Box</a> › Custos.</p>`);
   ligarLista(el, 'locais', S.locais, []);
 }

@@ -1,5 +1,5 @@
 // Despesas (material, embalagem, frete, transporte...) e o lucro real do período.
-import { sb, S, q, vendasPeriodo, confNum, box } from './db.js';
+import { sb, S, q, vendasPeriodo, confNum, box, custosDoBox } from './db.js';
 import { ic, esc, money, toast, modal, confirmar, vazio, parseNum, diaISO, baixarArquivo, csv, loading, $ } from './ui.js';
 import { periodo, seletorPeriodo } from './pg-vendas.js';
 
@@ -27,11 +27,14 @@ export async function lucroReal(ini, fim, vendas = null) {
   const totDesp = desp.reduce((s, d) => s + Number(d.valor), 0);
   const a = diaISO(ini), b = diaISO(fim);
   const mesas = S.eventos.filter(e => e.data_inicio && e.data_inicio >= a && e.data_inicio < b).reduce((s, e) => s + Number(e.custo_mesa || 0), 0);
-  const B = box();
-  const fatBox = vendas.filter(v => v.canal === 'box' || (B && v.local_id === B.id)).reduce((s, v) => s + Number(v.total), 0);
-  // aluguel do Box: um por mês do calendário que o período toca
-  const meses = (fim.getFullYear() - ini.getFullYear()) * 12 + (new Date(fim - 1).getMonth() - ini.getMonth()) + 1;
-  const custoBox = confNum('box_aluguel') * Math.max(1, meses) + fatBox * confNum('box_comissao_pct') / 100;
+  // cada Box: aluguel por mês do calendário que o período toca (só os em funcionamento) + comissão sobre o que vendeu
+  const ult = new Date(fim - 1);
+  const meses = (ult.getFullYear() - ini.getFullYear()) * 12 + (ult.getMonth() - ini.getMonth()) + 1;
+  const custoBox = S.locais.filter(l => l.tipo === 'box').reduce((s, B) => {
+    const c = custosDoBox(B);
+    const fatB = vendas.filter(v => v.local_id === B.id).reduce((t, v) => t + Number(v.total), 0);
+    return s + (B.ativo !== false ? c.aluguel * Math.max(1, meses) : 0) + fatB * c.comissao / 100;
+  }, 0);
   return { fat, custoProd, despesas: totDesp, mesas, custoBox, lucro: fat - custoProd - totDesp - mesas - custoBox, lista: desp };
 }
 

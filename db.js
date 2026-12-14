@@ -49,7 +49,19 @@ export const col = id => S.colecoes.find(c => c.id === id);
 export const loc = id => S.locais.find(l => l.id === id);
 export const prod = id => S.produtos.find(p => p.id === id);
 export const atelie = () => S.locais.find(l => l.tipo === 'atelie' && l.ativo !== false) || S.locais.find(l => l.tipo === 'atelie');
-export const box = () => S.locais.find(l => l.tipo === 'box' && l.ativo !== false) || S.locais.find(l => l.tipo === 'box');
+/** Todos os Box em funcionamento (os encerrados ficam de fora). */
+export const boxes = () => S.locais.filter(l => l.tipo === 'box' && l.ativo !== false).sort((a, b) => String(a.criado_em || '').localeCompare(String(b.criado_em || '')));
+/** O Box que está aberto na tela do Box (escolhido por último neste aparelho). */
+export const box = () => { const bs = boxes(); const id = localStorage.getItem('yume_box'); return bs.find(b => b.id === id) || bs[0] || null; };
+export const escolherBox = id => localStorage.setItem('yume_box', id);
+/** Aluguel mensal e comissão (%) de um Box. O primeiro Box herda os valores antigos, que eram únicos. */
+export function custosDoBox(B) {
+  if (!B) return { aluguel: 0, comissao: 0 };
+  const todos = S.locais.filter(l => l.tipo === 'box').sort((a, b) => String(a.criado_em || '').localeCompare(String(b.criado_em || '')));
+  const primeiro = todos[0]?.id === B.id;
+  const n = (v, k) => v != null && v !== '' ? Number(v) || 0 : primeiro ? confNum(k) : 0;
+  return { aluguel: n(B.aluguel, 'box_aluguel'), comissao: n(B.comissao_pct, 'box_comissao_pct') };
+}
 export const locaisFixos = () => S.locais.filter(l => l.tipo !== 'evento' && l.ativo !== false);
 export const localDoEvento = evId => S.locais.find(l => l.evento_id === evId);
 

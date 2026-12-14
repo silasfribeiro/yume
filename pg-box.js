@@ -1,7 +1,9 @@
-import { sb, S, q, todos, cat, col, prod, est, box, atelie, vendasPeriodo, salvarConfig, confNum, recarregarEstoque, pagNome } from './db.js';
-import { ic, esc, money, num, toast, modal, vazio, loading, parseNum, diaISO, qtyHTML, bindQty, dataBR, $ } from './ui.js';
+import { sb, S, q, todos, cat, col, prod, est, box, boxes, escolherBox, custosDoBox, atelie, vendasPeriodo, salvarConfig, confNum, carregarTudo, recarregarEstoque, pagNome } from './db.js';
+import { ic, esc, money, num, toast, modal, confirmar, vazio, loading, parseNum, diaISO, qtyHTML, bindQty, dataBR, $ } from './ui.js';
 import { seletorPeriodo, periodo } from './pg-vendas.js';
-import { abrirTransferencia } from './pg-movimentar.js';
+import { prepararTransferencia, temPreset } from './pg-movimentar.js';
+import * as movimentar from './pg-movimentar.js';
+import * as caixa from './pg-caixa.js';
 
 const estado = { per: 'mes', ini: diaISO(new Date(Date.now() - 29 * 864e5)), fim: diaISO() };
 
@@ -24,18 +26,100 @@ function configBox(onSave) {
   });
 }
 
+const ABAS_BOX = [['', 'Resumo'], ['contagem', 'Contagem'], ['vender', 'Venda avulsa'], ['levar', 'Levar itens'], ['custos', 'Custos']];
+function cabecalhoBox(B, aba) {
+  const bs = boxes();
+  return `<div class="page-head"><div><h1>${esc(B.nome)}</h1><div class="small muted">O que vende e o que não vende no Box</div></div>
+      <button class="btn ghost sm" data-novo-box>${ic('plus')}Novo Box</button></div>
+    ${bs.length > 1 ? `<div class="chips" data-qual-box style="margin-bottom:10px">${bs.map(b => `<button type="button" class="chip ${b.id === B.id ? 'on' : ''}" data-box="${b.id}">${esc(b.nome)}</button>`).join('')}</div>` : ''}
+    <div class="tabs" data-abas-box>${ABAS_BOX.map(([k, n]) => `<button type="button" data-aba="${k}" class="${k === aba ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+}
+/** Cria um Box novo (local do tipo Box) e já abre os custos dele. */
+export function novoBox() {
+  modal(`<div class="mh"><h2>Novo Box</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
+    <form id="fnb">
+      <div class="field"><label class="f">Nome do Box</label><input class="in" name="nome" required placeholder="Ex.: Box Pinheiros"></div>
+      <div class="field"><label class="f">Aluguel mensal (R$)</label><input class="in" name="al" inputmode="decimal" placeholder="0,00"></div>
+      <div class="field"><label class="f">Comissão sobre vendas (%)</label><input class="in" name="co" inputmode="decimal" placeholder="0"></div>
+      <button class="btn full">${ic('check')}Criar Box</button></form>`, {
+    onMount: (m, close) => $('#fnb', m).onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      try {
+        const [novo] = await q(sb.from('locais').insert({ nome: f.get('nome').trim(), tipo: 'box', aluguel: parseNum(f.get('al')) || 0, comissao_pct: parseNum(f.get('co')) || 0 }).select());
+        await carregarTudo(); close(); toast('Box criado');
+        if (novo?.id) escolherBox(novo.id);
+        location.hash = '#/box'; window.rotear();
+      } catch (err) { toast(/duplicate/i.test(err.message) ? 'Já existe um local com esse nome' : err.message, true); }
+    }
+  });
+}
+function ligarAbasBox(el) {
+  const nb = el.querySelector('[data-novo-box]'); if (nb) nb.onclick = novoBox;
+  const qb = el.querySelector('[data-qual-box]');
+  if (qb) qb.onclick = e => { const b = e.target.closest('[data-box]'); if (b) { escolherBox(b.dataset.box); window.rotear(); } };
+  const t = el.querySelector('[data-abas-box]');
+  if (t) t.onclick = e => { const b = e.target.closest('[data-aba]'); if (b) location.hash = '#/box' + (b.dataset.aba ? '/' + b.dataset.aba : ''); };
+}
+/** Abre a aba "Levar itens" já preenchida. */
+function levar(origem, destino, itens = {}) { prepararTransferencia(origem, destino, itens); location.hash = '#/box/levar'; }
+
+export async function renderVender(el, _, vivo) {
+  const B = box(); if (!B) { location.hash = '#/box'; return; }
+  el.innerHTML = cabecalhoBox(B, 'vender') + '<div class="embutido" id="sub"></div>';
+  ligarAbasBox(el);
+  await caixa.render($('#sub', el), B.id, vivo);
+}
+
+export async function renderLevar(el, _, vivo) {
+  const B = box(), A = atelie(); if (!B) { location.hash = '#/box'; return; }
+  if (!temPreset()) prepararTransferencia(A?.id, B.id, {});
+  el.innerHTML = cabecalhoBox(B, 'levar') + '<p class="small muted" style="margin-top:0">Escolha os produtos e as quantidades que vão do estoque para o Box (ou troque a origem e o destino para trazer de volta).</p><div class="embutido" id="sub"></div>';
+  ligarAbasBox(el);
+  await movimentar.render($('#sub', el), _, vivo);
+}
+
+export async function renderCustos(el) {
+  const B = box(); if (!B) { location.hash = '#/box'; return; }
+  const cb = custosDoBox(B);
+  el.innerHTML = cabecalhoBox(B, 'custos') + `<div class="card" style="max-width:560px">
+    <form id="fc">
+      <div class="field"><label class="f">Nome do Box</label><input class="in" name="nome" required value="${esc(B.nome)}"></div>
+      <div class="field"><label class="f">Aluguel mensal (R$)</label><input class="in" name="al" inputmode="decimal" value="${String(cb.aluguel).replace('.', ',')}"></div>
+      <div class="field"><label class="f">Comissão sobre vendas (%)</label><input class="in" name="co" inputmode="decimal" value="${String(cb.comissao).replace('.', ',')}"></div>
+      <div class="field"><label class="f">Considerar "encalhado" depois de quantos dias sem vender?</label><input class="in" name="dias" type="number" min="1" value="${confNum('encalhado_dias', 30)}"></div>
+      <button class="btn">${ic('check')}Salvar</button></form>
+    <p class="small muted" style="margin-bottom:0">Esses custos entram no lucro do Box e no lucro real do mês. O prazo de "encalhado" vale para todos os Box.</p></div>
+    <div class="card" style="max-width:560px"><h3>Encerrar este Box</h3>
+      <p class="small muted" style="margin-top:6px">Para quando vocês saírem deste Box. O histórico de vendas continua nos relatórios, e o aluguel deixa de contar. Antes, traga de volta o que sobrou nele.</p>
+      <button class="btn sec sm" id="encerrar" style="color:var(--erro)">${ic('trash')}Encerrar ${esc(B.nome)}</button></div>`;
+  ligarAbasBox(el);
+  $('#fc', el).onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try {
+      await q(sb.from('locais').update({ nome: f.get('nome').trim(), aluguel: parseNum(f.get('al')) || 0, comissao_pct: parseNum(f.get('co')) || 0 }).eq('id', B.id));
+      await salvarConfig('encalhado_dias', Number(f.get('dias')) || 30);
+      await carregarTudo(); toast('Salvo'); window.rotear();
+    } catch (err) { toast(/duplicate/i.test(err.message) ? 'Já existe um local com esse nome' : err.message, true); }
+  };
+  $('#encerrar', el).onclick = async () => {
+    const sobra = S.estoque.filter(x => x.local_id === B.id && x.quantidade > 0);
+    if (sobra.length) {
+      if (await confirmar(`Ainda tem <b>${sobra.reduce((s, x) => s + x.quantidade, 0)} unidades</b> no ${esc(B.nome)}. Quer trazer tudo de volta para o estoque principal agora?`, { ok: 'Trazer de volta' }))
+        levar(B.id, atelie()?.id, Object.fromEntries(sobra.map(x => [x.produto_id, x.quantidade])));
+      return;
+    }
+    if (!(await confirmar(`Encerrar o <b>${esc(B.nome)}</b>? Ele sai da tela do Box, mas as vendas dele continuam no histórico.`, { ok: 'Encerrar', perigo: true }))) return;
+    try { await q(sb.from('locais').update({ ativo: false }).eq('id', B.id)); await carregarTudo(); localStorage.removeItem('yume_box'); toast('Box encerrado'); location.hash = '#/box'; window.rotear(); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+
 export async function render(el, _, vivo) {
   const B = box(), A = atelie();
-  if (!B) { el.innerHTML = vazio('Nenhum local do tipo Box cadastrado.', 'store', `<a class="btn" href="#/produtos/locais">Locais de estoque</a>`); return; }
+  if (!B) { el.innerHTML = '<div class="page-head"><h1>Box</h1></div>' + vazio('Nenhum Box em funcionamento. Quando vocês tiverem um espaço num Box, cadastre aqui.', 'store', `<button class="btn" id="nb">${ic('plus')}Novo Box</button>`); $('#nb', el).onclick = novoBox; return; }
 
   el.innerHTML = `
-    <div class="page-head"><div><h1>${esc(B.nome)}</h1><div class="small muted">O que vende e o que não vende no Box</div></div>
-      <button class="btn ghost sm" id="cfg">${ic('sliders')}Custos</button></div>
-    <div class="grid g3" style="margin-bottom:14px">
-      <a class="btn" href="#/box/contagem">${ic('clipboard')}Contagem do Box</a>
-      <a class="btn sec" href="#/caixa/${B.id}">${ic('cart')}Venda avulsa</a>
-      <button class="btn sec" id="repor">${ic('swap')}Levar itens pro Box</button>
-    </div>
+    ${cabecalhoBox(B, '')}
     <div id="per"></div>
     <div id="res">${loading()}</div>`;
 
@@ -55,8 +139,9 @@ export async function render(el, _, vivo) {
     const custoProd = itens.reduce((s, i) => s + i.quantidade * Number(i.custo_unit), 0);
     const dias = Math.max(1, Math.round((b - a) / 864e5));
     const meses = Math.max(1, Math.round(dias / 30));
-    const aluguel = confNum('box_aluguel') * meses;
-    const comissao = fat * confNum('box_comissao_pct') / 100;
+    const cb = custosDoBox(B);
+    const aluguel = cb.aluguel * meses;
+    const comissao = fat * cb.comissao / 100;
     const liquido = fat - custoProd - aluguel - comissao;
     const noBox = S.estoque.filter(e => e.local_id === B.id && e.quantidade > 0);
     const unBox = noBox.reduce((s, e) => s + e.quantidade, 0);
@@ -132,19 +217,18 @@ export async function render(el, _, vivo) {
         </tbody></table></div>` : vazio('Nenhum produto no Box ainda.', 'store', `<button class="btn" id="repor2">Levar itens pro Box</button>`)}
       </div>`;
 
-    const r2 = $('#repor2', el); if (r2) r2.onclick = () => abrirTransferencia(A?.id, B.id);
-    const c2 = $('#cfg2', el); if (c2) c2.onclick = () => configBox(carregar);
+    const r2 = $('#repor2', el); if (r2) r2.onclick = () => levar(A?.id, B.id);
+    const c2 = $('#cfg2', el); if (c2) c2.onclick = () => { location.hash = '#/box/custos'; };
     const rc = $('#reporC', el); if (rc) rc.onclick = () => {
       const itensT = {};
       precisaRepor.forEach(l => { const sug = Math.min(est(l.id, A?.id), Math.max(1, l.vend - l.estoque)); if (sug > 0) itensT[l.id] = sug; });
       if (!Object.keys(itensT).length) { toast('Não tem estoque desses no estoque principal para repor', true); return; }
-      abrirTransferencia(A?.id, B.id, itensT);
+      levar(A?.id, B.id, itensT);
     };
-    const ve = $('#voltarE', el); if (ve) ve.onclick = () => abrirTransferencia(B.id, A?.id, Object.fromEntries(encalhados.map(x => [x.id, x.q])));
+    const ve = $('#voltarE', el); if (ve) ve.onclick = () => levar(B.id, A?.id, Object.fromEntries(encalhados.map(x => [x.id, x.q])));
   };
 
-  $('#cfg', el).onclick = () => configBox(carregar);
-  $('#repor', el).onclick = () => abrirTransferencia(A?.id, B.id);
+  ligarAbasBox(el);
   const sp = seletorPeriodo(estado, carregar);
   $('#per', el).innerHTML = sp.html; sp.bind($('#per', el));
   await carregar();
@@ -160,14 +244,14 @@ export async function renderContagem(el, _, vivo) {
   const contado = Object.fromEntries(itens.map(x => [x.p.id, x.esperado]));
 
   el.innerHTML = `
-    <div class="page-head"><a class="btn ghost sm" href="#/box">${ic('back')}Box</a></div>
-    <h1>Contagem do Box</h1>
-    <p class="muted" style="margin-top:4px">Conte o que está <b>fisicamente no Box agora</b> e ajuste os números. O app calcula o que foi vendido desde a última contagem.${ultima[0] ? `<br><span class="small">Última contagem: ${dataBR(ultima[0].criado_em)} (${ultima[0].itens_vendidos} itens · ${money(ultima[0].total)})</span>` : ''}</p>
+    ${cabecalhoBox(B, 'contagem')}
+    <p class="muted" style="margin-top:0">Conte o que está <b>fisicamente no Box agora</b> e ajuste os números. O app calcula o que foi vendido desde a última contagem.${ultima[0] ? `<br><span class="small">Última contagem: ${dataBR(ultima[0].criado_em)} (${ultima[0].itens_vendidos} itens · ${money(ultima[0].total)})</span>` : ''}</p>
     <div class="card" id="lista">${itens.length ? `<div class="list">${itens.map(x => `
       <div class="li"><div class="thumb">${x.p.foto_url ? `<img src="${esc(x.p.foto_url)}" loading="lazy">` : ic('image')}</div>
         <div class="grow"><b>${esc(x.p.nome)}</b><div class="small muted">Esperado: ${x.esperado} · <span data-dif="${x.p.id}"></span></div></div>
-        ${qtyHTML(x.p.id, x.esperado, 0)}</div>`).join('')}</div>` : vazio('Não há produtos no Box para contar.', 'store', `<a class="btn" href="#/movimentar">Levar itens pro Box</a>`)}</div>
+        ${qtyHTML(x.p.id, x.esperado, 0)}</div>`).join('')}</div>` : vazio('Não há produtos no Box para contar.', 'store', `<a class="btn" href="#/box/levar">Levar itens pro Box</a>`)}</div>
     <div style="height:80px"></div>`;
+  ligarAbasBox(el);
   if (!itens.length) return;
 
   const barra = document.createElement('div'); barra.className = 'cart-bar'; document.body.appendChild(barra);

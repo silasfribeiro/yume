@@ -30,9 +30,10 @@ export async function render(el, _, vivo) {
   const top = Object.entries(porP).sort((a, b) => b[1].q - a[1].q).slice(0, 5);
 
   const B = box();
-  const boxMes = doMes.filter(v => v.local_id === B?.id);
+  const idsBox = new Set(S.locais.filter(l => l.tipo === 'box').map(l => l.id));
+  const boxMes = doMes.filter(v => idsBox.has(v.local_id));
   const fatBox = boxMes.reduce((s, v) => s + Number(v.total), 0);
-  const unBox = B ? S.estoque.filter(e => e.local_id === B.id && e.quantidade > 0).reduce((s, e) => s + e.quantidade, 0) : 0;
+  const unBox = S.estoque.filter(e => idsBox.has(e.local_id) && e.quantidade > 0).reduce((s, e) => s + e.quantidade, 0);
 
   // gráfico 6 meses por canal
   const labels = [], sBox = [], sEv = [], sAt = [];

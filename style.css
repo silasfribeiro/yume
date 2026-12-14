@@ -232,3 +232,10 @@ header.top .brand .icon{color:var(--folha)}
 .chips-seta.dir{right:0;background:linear-gradient(90deg,transparent,var(--fundo-seta, #CADBB7) 55%);justify-content:flex-end;padding-right:4px}
 .chips-seta.esq{left:0;background:linear-gradient(270deg,transparent,var(--fundo-seta, #CADBB7) 55%);justify-content:flex-start;padding-left:4px}
 .chips-seta[hidden]{display:none}
+
+/* Telas usadas dentro de abas (ex.: Venda avulsa e Levar itens no Box): sem o cabeçalho próprio. */
+.embutido > .page-head, .embutido #tabs{display:none}
+/* Filtros de Vendas: período, canal e forma de pagamento na mesma linha (no computador). */
+.filtros-linha{flex-wrap:wrap;margin-bottom:12px}
+.filtros-linha > #per > .row.field{margin-bottom:0;flex-wrap:nowrap}
+.filtros-linha > select{width:auto}

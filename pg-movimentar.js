@@ -3,6 +3,10 @@ import { ic, esc, money, num, toast, vazio, fotoHTML, qtyHTML, bindQty, $ } from
 
 // Permite abrir a tela já preenchida (ex.: "Repor no Box")
 let preset = null;
+export function prepararTransferencia(origemId, destinoId, itens = {}) {
+  preset = { aba: 'transferencia', origem: origemId, destino: destinoId, itens };
+}
+export const temPreset = () => !!preset;
 export function abrirTransferencia(origemId, destinoId, itens = {}) {
   preset = { aba: 'transferencia', origem: origemId, destino: destinoId, itens };
   location.hash = '#/movimentar';

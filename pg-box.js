@@ -26,7 +26,7 @@ function configBox(onSave) {
 
 export async function render(el, _, vivo) {
   const B = box(), A = atelie();
-  if (!B) { el.innerHTML = vazio('Nenhum local do tipo Box cadastrado.', 'store', `<a class="btn" href="#/config">Configurações</a>`); return; }
+  if (!B) { el.innerHTML = vazio('Nenhum local do tipo Box cadastrado.', 'store', `<a class="btn" href="#/produtos/locais">Locais de estoque</a>`); return; }
 
   el.innerHTML = `
     <div class="page-head"><div><h1>${esc(B.nome)}</h1><div class="small muted">O que vende e o que não vende no Box</div></div>

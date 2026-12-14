@@ -14,6 +14,7 @@ import * as eventos from './pg-eventos.js';
 import * as configPg from './pg-config.js';
 import * as despesas from './pg-despesas.js';
 import * as produzir from './pg-produzir.js';
+import * as cadastros from './pg-cadastros.js';
 
 const BRAND = (window.APP_CONFIG || {}).BRAND || 'Yume';
 document.title = `${BRAND} · Estoque`;
@@ -22,6 +23,10 @@ const app = document.getElementById('app');
 const rotas = [
   [/^\/?$/, inicio.render, 'inicio'],
   [/^\/produtos$/, produtos.renderLista, 'produtos'],
+  [/^\/produtos\/categorias$/, cadastros.renderCategorias, 'produtos'],
+  [/^\/produtos\/colecoes$/, cadastros.renderColecoes, 'produtos'],
+  [/^\/produtos\/combos$/, cadastros.renderCombos, 'produtos'],
+  [/^\/produtos\/locais$/, cadastros.renderLocais, 'produtos'],
   [/^\/produto\/([\w-]+)$/, produtos.renderDetalhe, 'produtos'],
   [/^\/movimentar$/, movimentar.render, 'produtos'],
   [/^\/vendas$/, vendas.render, 'vendas'],

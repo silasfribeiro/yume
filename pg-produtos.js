@@ -1,5 +1,6 @@
 import { sb, S, q, cat, col, loc, prod, est, estTotal, estPorLocal, estoqueBaixo, atelie, locaisFixos, recarregarEstoque, recarregarProdutos, uploadFoto, canalNome } from './db.js';
 import { corBadge, ic, esc, money, num, toast, modal, confirmar, vazio, fotoHTML, parseNum, redimensionar, baixarArquivo, csv, dataHoraBR, qtyHTML, bindQty, $ } from './ui.js';
+import { abasProdutos, ligarAbas } from './pg-cadastros.js';
 
 const filtro = { busca: '', cat: '', col: '', local: '', inativos: false };
 
@@ -22,6 +23,7 @@ export function cardProduto(p, extra = '') {
 }
 
 export async function renderLista(el) {
+  setTimeout(() => ligarAbas(el));
   const lista = () => {
     const b = filtro.busca.trim().toLowerCase();
     return S.produtos.filter(p =>
@@ -40,6 +42,7 @@ export async function renderLista(el) {
         <button class="btn sec sm" id="exp">${ic('download')}CSV</button>
         <button class="btn sm" id="novo">${ic('plus')}Novo</button>
       </div></div>
+    ${abasProdutos('')}
     <div class="search field">${ic('search')}<input class="in" id="busca" placeholder="Buscar por nome, código, coleção..." value="${esc(filtro.busca)}"></div>
     <div class="chips field" id="chips">
       <button class="chip ${!filtro.cat ? 'on' : ''}" data-c="">Todas</button>

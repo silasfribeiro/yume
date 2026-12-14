@@ -1,9 +1,7 @@
-// Camada de dados (Supabase)
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
-const cfg = window.APP_CONFIG || {};
-export const configurado = /^https:\/\//.test(cfg.SUPABASE_URL || '') && (cfg.SUPABASE_ANON_KEY || '').length > 20;
-export const sb = configurado ? createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+// Camada de dados: tudo fica no próprio aparelho (localdb.js) e é sincronizado
+// com o Google Drive (drive.js). As telas continuam usando sb.from(...) como antes.
+import { sb, fotoSrc, guardarFoto } from './localdb.js';
+export { sb };
 
 export const S = { categorias: [], colecoes: [], locais: [], produtos: [], estoque: [], eventos: [], config: {} };
 
@@ -34,14 +32,14 @@ export async function carregarTudo() {
     q(sb.from('eventos').select('*').order('data_inicio', { ascending: false, nullsFirst: false })),
     q(sb.from('configuracoes').select('*')),
   ]);
-  Object.assign(S, { categorias, colecoes, locais, produtos, estoque, eventos });
+  Object.assign(S, { categorias, colecoes, locais, produtos: comFotos(produtos), estoque, eventos });
   S.config = Object.fromEntries(conf.map(c => [c.chave, c.valor]));
 }
 export async function recarregarEstoque() {
   S.estoque = await todos(() => sb.from('estoque_atual').select('*'));
 }
 export async function recarregarProdutos() {
-  S.produtos = await todos(() => sb.from('produtos').select('*').order('nome'));
+  S.produtos = comFotos(await todos(() => sb.from('produtos').select('*').order('nome')));
 }
 
 // ---------- Consultas em memória ----------
@@ -94,8 +92,9 @@ export async function salvarConfig(chave, valor) {
 }
 export const confNum = (k, def = 0) => { const v = S.config[k]; const n = Number(v); return isNaN(n) ? def : n; };
 
+// Na tela, a referência "foto:<id>" vira o endereço da foto guardada no aparelho.
+const comFotos = (lista) => lista.map(p => ({ ...p, foto_url: fotoSrc(p.foto_url) }));
+
 export async function uploadFoto(blob) {
-  const nome = `${crypto.randomUUID()}.jpg`;
-  await q(sb.storage.from('produtos').upload(nome, blob, { contentType: 'image/jpeg', upsert: false }));
-  return sb.storage.from('produtos').getPublicUrl(nome).data.publicUrl;
+  return guardarFoto(blob);
 }

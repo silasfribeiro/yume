@@ -216,3 +216,10 @@ header.top .brand .icon{color:var(--folha)}
   nav.bottom a { font-size: .68rem; }
   header.top { min-height: 52px; padding: 8px 12px; }
 }
+
+/* Sincronização com o Google Drive (ícone no topo) */
+.sync-btn{position:relative}
+.sync-btn .ponto{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#d9822b;border:2px solid var(--creme)}
+.sync-btn.alerta .icon{color:#b0651f}
+.icon.girando{animation:girar 1s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}

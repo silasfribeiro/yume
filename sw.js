@@ -1,9 +1,17 @@
-// Service worker: permite instalar o app no celular e receber notificações (OneSignal).
-try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) { }
-// Sempre busca a versão mais nova na internet; usa o cache só se estiver sem conexão.
-const CACHE = 'yume-v5';
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Service worker: deixa o app abrir sem internet e instalar na tela de início.
+// Busca sempre a versão mais nova; sem conexão, usa a cópia guardada.
+const CACHE = 'yume-v6';
+const ARQUIVOS = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'db.js', 'localdb.js', 'drive.js', 'migrar.js', 'ui.js',
+  'pg-inicio.js', 'pg-produtos.js', 'pg-movimentar.js', 'pg-vendas.js', 'pg-caixa.js', 'pg-box.js', 'pg-eventos.js', 'pg-config.js',
+  'relatorio.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).catch(() => {}));
+});
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
@@ -12,6 +20,6 @@ self.addEventListener('fetch', e => {
       const copia = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copia));
       return r;
-    }).catch(() => caches.match(e.request))
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
   );
 });

@@ -1,5 +1,8 @@
 import { sb, S, q, todos, carregarTudo, salvarConfig } from './db.js';
-import { pushConfigurado, statusPush, ativarPush, desativarPush } from './push.js';
+import { exportarBackup, fotosUsadas, fotoBlob } from './localdb.js';
+import { importarArquivo } from './migrar.js';
+import { googleConfigurado, conectado, configDrive, tokenValido, emailGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync,
+  aoMudarStatus, convidar, linkDeConvite, listarEquipe, removerDaEquipe, desconectar } from './drive.js';
 import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $ } from './ui.js';
 
 const CORES = ['#A6C969', '#CADBB7', '#FEE398', '#EFF2EE', '#F6F1DB', '#D9C2E0', '#F4C7C3', '#BFD8E8'];
@@ -42,7 +45,6 @@ function editar(tabela, item, campos) {
 }
 
 export async function render(el) {
-  const { data: { user } } = await sb.auth.getUser();
   const locais = S.locais.filter(l => l.tipo !== 'evento');
   const tipoNome = { atelie: 'Estoque principal', box: 'Box', outro: 'Outro' };
   const usados = (campo, id) => S.produtos.filter(p => p[campo] === id).length;
@@ -61,25 +63,16 @@ export async function render(el) {
           <div class="list">${locais.map(l => `<div class="li"><div class="grow"><b>${esc(l.nome)}</b>${l.ativo === false ? ' <span class="badge nevoa">inativo</span>' : ''}<div class="small muted">${tipoNome[l.tipo]}</div></div>
             <button class="btn ghost icon-only" data-ed="locais" data-id="${l.id}">${ic('edit')}</button>${l.tipo === 'outro' ? `<button class="btn ghost icon-only" data-del="locais" data-id="${l.id}">${ic('trash')}</button>` : ''}</div>`).join('')}</div>
           <p class="small muted" style="margin-bottom:0">Os custos do Box (aluguel/comissão) ficam na tela do Box.</p></div>
-        <div class="card" id="notif"><h3>🔔 Notificações</h3>
-          <div class="list" style="margin-top:6px">
-            <div class="li"><div class="grow"><b>Push neste aparelho</b><div class="small muted" id="pushStatus">${pushConfigurado() ? 'verificando...' : 'ainda não configurado'}</div></div><span id="pushBtn"></span></div>
-          </div>
-          <label class="f" style="margin-top:10px">Avisar quando:</label>
-          ${[['notif_venda', '💰 Uma venda for registrada'], ['notif_estoque', '⚠️ Um produto ficar com estoque baixo ou esgotar no Box'], ['notif_contagem', '📋 A contagem do Box for feita'], ['notif_evento', '🎪 Um evento for fechado'], ['notif_resumo', '📊 Resumo semanal (segunda, 9h)']]
-            .map(([k, t]) => `<label class="small" style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;cursor:pointer"><input type="checkbox" style="margin-top:3px;flex:none" data-notif="${k}" ${S.config[k] === false ? '' : 'checked'}><span>${t}</span></label>`).join('')}
-          <button class="btn sec sm" id="notifTeste" style="margin-top:8px">Enviar notificação de teste</button>
-          <p class="small muted" style="margin-bottom:0">As notificações valem para vocês dois. No iPhone, o push só funciona com o app adicionado à tela inicial.</p></div>
+        <div class="card" id="nuvem"></div>
         <div class="card"><h3>📱 App para Android</h3>
-          <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia e com notificações. Ele se atualiza sozinho.</p>
+          <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia. Ele se atualiza sozinho. No iPhone: abra no Safari › Compartilhar › Adicionar à Tela de Início.</p>
           <a class="btn sec" href="android.html">${ic('download')}Baixar o app Android</a></div>
         <div class="card"><h3>📊 Relatório e backup</h3>
           <p class="small" style="margin-top:6px">Planilha do Excel com resumo geral, estoque por local, vendas por produto e por mês, venda direta e online, Box, eventos e todas as vendas.</p>
           <button class="btn" id="rel">${ic('download')}Baixar relatório (Excel)</button>
-          <p class="small muted" style="margin:14px 0 6px">Backup técnico: guarda tudo num arquivo que serve para restaurar o sistema se precisar. Vale guardar no Drive uma vez por mês.</p>
-          <button class="btn sec sm" id="bkp">${ic('backup')}Baixar backup completo</button></div>
-        <div class="card"><h3>Conta</h3><p class="small" style="margin-top:6px">Conectado como <b>${esc(user?.email || '')}</b></p>
-          <div class="row"><button class="btn sec" id="senha">${ic('edit')}Trocar minha senha</button><button class="btn sec" id="sair">${ic('logout')}Sair</button></div></div>
+          <p class="small muted" style="margin:14px 0 6px">Backup em arquivo: guarda tudo, com as fotos, num arquivo que serve para restaurar o app. Com o Google Drive ligado, o Yume já guarda uma cópia por mês sozinho.</p>
+          <div class="row"><button class="btn sec sm" id="bkp">${ic('backup')}Baixar backup completo</button>
+          <label class="btn sec sm" style="cursor:pointer">${ic('download')}Restaurar backup<input type="file" id="rest" accept=".json,application/json" style="display:none"></label></div></div>
       </div>
     </div>`;
 
@@ -109,49 +102,108 @@ export async function render(el) {
   $('#bkp', el).onclick = async () => {
     const b = $('#bkp', el); b.disabled = true; b.textContent = 'Gerando...';
     try {
-      const tabelas = ['categorias', 'colecoes', 'locais', 'eventos', 'produtos', 'vendas', 'venda_itens', 'movimentacoes', 'contagens', 'configuracoes'];
-      const dados = {};
-      for (const t of tabelas) dados[t] = await todos(() => sb.from(t).select('*'));
-      baixarArquivo(`backup-yume-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ gerado_em: new Date().toISOString(), ...dados }, null, 1), 'application/json');
+      const dados = exportarBackup();
+      // As fotos vão junto (em texto), para o arquivo restaurar tudo sozinho.
+      dados.fotos = {};
+      for (const id of fotosUsadas()) {
+        const blob = await fotoBlob(id);
+        if (blob) dados.fotos[id] = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+      }
+      baixarArquivo(`backup-yume-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(dados), 'application/json');
       toast('Backup baixado 🌿');
     } catch (e) { toast(e.message, true); }
     b.disabled = false; b.innerHTML = `${ic('backup')}Baixar backup completo`;
   };
-  $('#sair', el).onclick = () => sb.auth.signOut();
-  el.querySelectorAll('[data-notif]').forEach(cb => cb.onchange = async () => {
-    try { await salvarConfig(cb.dataset.notif, cb.checked); toast(cb.checked ? 'Aviso ligado' : 'Aviso desligado'); }
-    catch (e) { toast(e.message, true); cb.checked = !cb.checked; }
-  });
-  $('#notifTeste', el).onclick = async () => {
-    try { await q(sb.rpc('notificar_teste')); toast('Teste enviado! Deve chegar em alguns segundos 🌿'); } catch (e) { toast(e.message, true); }
+  $('#rest', el).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!(await confirmar('Trocar <b>todos</b> os dados pelos do arquivo? Se o Google Drive estiver ligado, a troca vale para toda a equipe.', { ok: 'Restaurar', perigo: true }))) { e.target.value = ''; return; }
+    try {
+      const r = await importarArquivo(await f.text());
+      await carregarTudo(); toast(`Backup restaurado: ${r.produtos} produtos 🌿`); window.rotear();
+    } catch (err) { toast(err.message, true); }
   };
-  const desenharPush = async () => {
-    if (!pushConfigurado()) return;
-    const st = await statusPush();
-    const nomes = { ativo: 'ativado ✓', desligado: 'desligado', bloqueado: 'bloqueado no navegador', 'sem-suporte': 'não suportado aqui (no iPhone, adicione à tela inicial)', indisponivel: 'não carregou' };
-    const s = $('#pushStatus', el); if (!s) return;
-    s.textContent = nomes[st] || st;
-    const b = $('#pushBtn', el);
-    b.innerHTML = st === 'ativo' ? `<button class="btn ghost sm" style="opacity:.7">desativar</button>` : (st === 'desligado' ? `<button class="btn sm">Ativar</button>` : '');
-    const btn = b.querySelector('button'); if (!btn) return;
-    btn.onclick = async () => {
-      if (st === 'ativo' && !(await confirmar('Parar de receber notificações neste aparelho?', { ok: 'Desativar' }))) return;
-      btn.disabled = true;
-      try { if (st === 'ativo') await desativarPush(); else { await ativarPush(user?.email); toast('Notificações ativadas neste aparelho 🔔'); } }
-      catch (e) { toast(e.message, true); }
-      setTimeout(desenharPush, 1500);
-    };
+  desenharNuvem($('#nuvem', el));
+}
+
+// ---------------------------------------------------------------- Google Drive e equipe
+async function desenharNuvem(card) {
+  if (!card) return;
+  if (!googleConfigurado()) {
+    card.innerHTML = `<h3>☁️ Google Drive e equipe</h3><p class="small">O login com Google ainda não foi configurado. Enquanto isso, os dados ficam só neste aparelho: baixe o backup de vez em quando.</p>`;
+    return;
+  }
+  if (!conectado()) {
+    card.innerHTML = `<h3>☁️ Google Drive e equipe</h3>
+      <p class="small" style="margin-top:6px">Guarde os dados na sua conta Google: ficam seguros se o celular sumir, e você pode convidar outra pessoa para usar os mesmos dados.</p>
+      <button class="btn" id="ligar">${ic('cloud')}Guardar no meu Google Drive</button>
+      <p class="small muted" style="margin-bottom:0">O Yume só enxerga os arquivos que ele mesmo cria no seu Drive.</p>`;
+    $('#ligar', card).onclick = () => entrarComGoogle({ volta: '#/config', acao: 'criar-equipe', escolherConta: true });
+    return;
+  }
+  const c = configDrive();
+  const st = statusSync();
+  const quando = c.ultimaSync ? new Date(c.ultimaSync).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ainda não';
+  const estado = { ok: `Sincronizado (${quando})`, sincronizando: 'Sincronizando…', entrar: 'Precisa entrar de novo para sincronizar', offline: 'Sem internet: salvo no aparelho', erro: `Erro: ${st.msg}` }[st.fase] || '';
+  card.innerHTML = `<h3>☁️ Google Drive e equipe</h3>
+    <div class="list" style="margin-top:6px">
+      <div class="li"><div class="grow"><b>${esc(emailGoogle() || c.email || '')}</b><div class="small muted">${esc(estado)}</div></div>
+        <button class="btn sec sm" id="sync">${ic('sync')}${tokenValido() ? 'Sincronizar' : 'Entrar'}</button></div>
+    </div>
+    <h3 style="margin-top:16px">${ic('users')} Administradores</h3>
+    <div id="equipe" class="small muted">${tokenValido() ? 'carregando…' : 'Entre para ver a equipe.'}</div>
+    ${tokenValido() ? `<form id="fconv" class="row" style="margin-top:10px;flex-wrap:wrap">
+      <input class="in" type="email" name="email" placeholder="e-mail Google da pessoa" required style="flex:1;min-width:180px">
+      <button class="btn sm">${ic('plus')}Convidar</button></form>
+      <p class="small muted">A pessoa convidada entra como Administrador, com acesso total e os mesmos dados.</p>` : ''}
+    <p class="small muted" style="margin-bottom:0">Uma cópia por mês é guardada sozinha na pasta “Yume · backups” do seu Drive.
+      <a href="#" id="desligar">Desligar este aparelho do Drive</a></p>`;
+  aoMudarStatusUmaVez(() => desenharNuvem(document.getElementById('nuvem')));
+  $('#sync', card).onclick = async () => {
+    if (!tokenValido()) return entrarComGoogle({ volta: '#/config' });
+    try { await sincronizar(); await carregarTudo(); toast('Sincronizado 🌿'); window.rotear(); } catch (e) { toast(e.message, true); }
   };
-  desenharPush();
-  $('#senha', el).onclick = () => modal(`<div class="mh"><h2>Trocar senha</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
-    <form id="fs"><div class="field"><label class="f">Nova senha (mínimo 8 caracteres)</label><input class="in" type="password" name="s1" minlength="8" autocomplete="new-password" required></div>
-    <div class="field"><label class="f">Repita a nova senha</label><input class="in" type="password" name="s2" minlength="8" autocomplete="new-password" required></div>
-    <button class="btn full">${ic('check')}Salvar nova senha</button></form>`, {
-    onMount: (m, close) => $('#fs', m).onsubmit = async e => {
-      e.preventDefault(); const f = new FormData(e.target);
-      if (f.get('s1') !== f.get('s2')) { toast('As senhas não são iguais', true); return; }
-      const { error } = await sb.auth.updateUser({ password: f.get('s1') });
-      if (error) toast(error.message, true); else { close(); toast('Senha alterada 🌿'); }
-    }
-  });
+  $('#desligar', card).onclick = async (e) => {
+    e.preventDefault();
+    if (!(await confirmar('Parar de sincronizar <b>este aparelho</b>? Os dados continuam aqui e no Drive.', { ok: 'Desligar' }))) return;
+    await desconectar(); sairDoGoogle(); window.rotear();
+  };
+  if (!tokenValido()) return;
+  const lista = $('#equipe', card);
+  try {
+    const pessoas = await listarEquipe();
+    const voce = emailGoogle();
+    lista.innerHTML = `<div class="list">${pessoas.map(p => `<div class="li"><div class="grow"><b>${esc(p.displayName || p.emailAddress)}</b>
+      <div class="small muted">${esc(p.emailAddress)} · ${p.role === 'owner' ? 'criou a equipe (os arquivos ficam no Drive dele/dela)' : 'Administrador'}${p.emailAddress === voce ? ' · você' : ''}</div></div>
+      ${p.role !== 'owner' && c.dono ? `<button class="btn ghost icon-only" data-tirar="${p.id}" data-nome="${esc(p.emailAddress)}" title="Tirar acesso">${ic('trash')}</button>` : ''}</div>`).join('')}</div>`;
+    lista.querySelectorAll('[data-tirar]').forEach(b => b.onclick = async () => {
+      if (!(await confirmar(`Tirar o acesso de <b>${b.dataset.nome}</b>? A pessoa deixa de ver e alterar os dados.`, { ok: 'Tirar acesso', perigo: true }))) return;
+      try { await removerDaEquipe(b.dataset.tirar); toast('Acesso removido'); desenharNuvem(card); } catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { lista.textContent = 'Não consegui carregar a equipe agora.'; }
+  $('#fconv', card).onsubmit = async (e) => {
+    e.preventDefault();
+    const email = new FormData(e.target).get('email').trim();
+    const b = e.target.querySelector('button'); b.disabled = true;
+    try {
+      await convidar(email);
+      const link = linkDeConvite();
+      const texto = `Oi! Te convidei para usar o Yume com os mesmos dados. Abra este link no celular e entre com a sua conta Google (${email}):\n${link}`;
+      modal(`<div class="mh"><h2>Convite enviado</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
+        <p class="small">O Google avisou <b>${esc(email)}</b> por e-mail. Agora mande este link para a pessoa abrir no celular:</p>
+        <textarea class="in" readonly style="height:110px">${esc(texto)}</textarea>
+        <div class="row" style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texto)}">Mandar no WhatsApp</a>
+        <button class="btn sec" id="copiar">${ic('copy')}Copiar</button></div>`, {
+        onMount: (m) => { $('#copiar', m).onclick = async () => { try { await navigator.clipboard.writeText(texto); toast('Copiado'); } catch (_) { toast('Não deu para copiar', true); } }; },
+      });
+      desenharNuvem(card);
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  };
+}
+
+let ouvindo = false;
+function aoMudarStatusUmaVez(fn) {
+  if (ouvindo) return;
+  ouvindo = true;
+  let ultimo = statusSync().fase;
+  aoMudarStatus((st) => { if (st.fase !== ultimo) { ultimo = st.fase; fn(); } });
 }

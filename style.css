@@ -223,3 +223,8 @@ header.top .brand .icon{color:var(--folha)}
 .sync-btn.alerta .icon{color:#b0651f}
 .icon.girando{animation:girar 1s linear infinite}
 @keyframes girar{to{transform:rotate(360deg)}}
+
+/* Em telas largas, os botões de filtro quebram linha (nada fica escondido para o lado). */
+@media (min-width:700px){.chips{flex-wrap:wrap;overflow:visible}}
+/* No celular continuam rolando para o lado, com um esmaecido indicando que tem mais. */
+@media (max-width:699px){.chips{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:24px}}

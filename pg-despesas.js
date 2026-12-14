@@ -42,7 +42,7 @@ const estado = { per: 'mes', ini: diaISO(new Date(Date.now() - 29 * 864e5)), fim
 
 export async function render(el, _, vivo) {
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova despesa' }, mais: [{ id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
+    ${cabecalho({ titulo: 'Vendas', sub: 'Faturamento e lucro', principal: { id: 'nova', icone: 'plus', texto: 'Nova despesa' }, mais: [{ id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
     ${abasVendas('despesas')}
     <div id="per"></div>
     <div id="res">${loading()}</div>`;

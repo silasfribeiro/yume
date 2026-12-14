@@ -76,13 +76,13 @@ export function escolherLocalVenda() {
 
 export async function render(el, _, vivo) {
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova venda' },
+    ${cabecalho({ titulo: 'Vendas', sub: 'Faturamento e lucro', principal: { id: 'nova', icone: 'plus', texto: 'Nova venda' },
       mais: [{ id: 'qrV', icone: 'qr', texto: 'Vender com QR' }, { id: 'zapR', icone: 'share', texto: 'Resumo para WhatsApp' }, { id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
     ${abasVendas('')}
     <div class="row filtros-linha" style="align-items:flex-end;gap:10px">
       <div id="per"></div>
-      <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <select class="in" id="fpag" style="max-width:200px"><option value="">Todas as formas</option>${Object.entries(pagNome).map(([k, n]) => `<option value="${k}" ${estado.pag === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select class="in" id="fcanal" style="max-width:200px"><option value="">Canal</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <select class="in" id="fpag" style="max-width:200px"><option value="">Pagamento</option>${Object.entries(pagNome).map(([k, n]) => `<option value="${k}" ${estado.pag === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
     </div>
     <div id="res">${loading()}</div>`;
   let vendas = [];

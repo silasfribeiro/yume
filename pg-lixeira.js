@@ -14,7 +14,7 @@ export function render(el) {
   const itens = itensLixeira();
   const dias = it => Math.max(0, 30 - Math.floor((Date.now() - new Date(it.excluido_em)) / 864e5));
   el.innerHTML = `
-    ${cabecalho({ voltar: { href: '#/config', texto: 'Configurações' }, titulo: 'Lixeira' })}
+    ${cabecalho({ voltar: { href: '#/config', texto: 'Configurações' }, titulo: 'Lixeira', sub: 'Excluídos nos últimos 30 dias' })}
     <p class="small muted" style="margin-top:0">O que vocês excluírem fica aqui por 30 dias. Restaurar traz de volta do jeito que estava, inclusive o estoque de uma venda.</p>
     <div class="card">${itens.length ? `<div class="list">${itens.map(it => `
       <div class="li"><div class="grow"><b>${esc(it.nome || TIPO[it.tabela] || it.tabela)}</b>

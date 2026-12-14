@@ -36,7 +36,7 @@ export async function renderLista(el) {
   };
 
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Produtos', principal: { id: 'novo', icone: 'plus', texto: 'Novo produto' },
+    ${cabecalho({ titulo: 'Produtos', sub: 'Catálogo e estoque', principal: { id: 'novo', icone: 'plus', texto: 'Novo produto' },
       mais: [{ href: '#/movimentar', icone: 'swap', texto: 'Entrada / transferência' }, { href: '#/produzir', icone: 'clipboard', texto: 'O que produzir' }, { href: '#/etiquetas', icone: 'qr', texto: 'Etiquetas com QR' }, { id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
     ${abasProdutos('')}
     <div class="search field">${ic('search')}<input class="in" id="busca" placeholder="Buscar por nome, código, coleção..." value="${esc(filtro.busca)}"></div>
@@ -44,9 +44,9 @@ export async function renderLista(el) {
       <button class="chip ${!filtro.cat ? 'on' : ''}" data-c="">Todas</button>
       ${S.categorias.map(c => `<button class="chip ${filtro.cat === c.id ? 'on' : ''}" data-c="${c.id}">${esc(c.nome)}</button>`).join('')}
     </div>
-    <div class="row field">
-      <select class="in grow" id="fcol" style="max-width:240px"><option value="">Todas as coleções</option>${S.colecoes.map(c => `<option value="${c.id}" ${filtro.col === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>
-      <select class="in grow" id="floc" style="max-width:240px"><option value="">Todos os locais</option>${S.locais.filter(l => l.ativo !== false).map(l => `<option value="${l.id}" ${filtro.local === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
+    <div class="row field filtros-produtos">
+      <select class="in grow filtro" id="fcol" style="max-width:240px"><option value="">Coleção</option>${S.colecoes.map(c => `<option value="${c.id}" ${filtro.col === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>
+      <select class="in grow filtro" id="floc" style="max-width:240px"><option value="">Local</option>${S.locais.filter(l => l.ativo !== false).map(l => `<option value="${l.id}" ${filtro.local === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
       <label class="row small" style="gap:6px"><input type="checkbox" id="finat" ${filtro.inativos ? 'checked' : ''}> Mostrar inativos</label>
     </div>
     <div id="grade"></div>`;
@@ -252,15 +252,13 @@ export async function renderDetalhe(el, id, vivo) {
   const porLocal = estPorLocal(p.id);
 
   el.innerHTML = `
-    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, principal: { id: 'ed', icone: 'edit', texto: 'Editar' },
+    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: esc(p.nome), sub: [p.variacao ? esc(p.variacao) : '', c ? esc(c.nome) : ''].filter(Boolean).join(' · ') || 'Produto', principal: { id: 'ed', icone: 'edit', texto: 'Editar' },
       mais: [{ id: 'etq', icone: 'qr', texto: 'Imprimir etiqueta' }, { id: 'dup', icone: 'copy', texto: 'Duplicar produto' }] })}
     <div class="grid g2 stack-sm" style="align-items:start">
       <div class="card" style="padding:0;overflow:hidden">${fotoHTML(p.foto_url, 'foto-det')}</div>
       <div class="stack">
         <div>
-          <h1>${esc(p.nome)}</h1>
-          ${p.variacao ? `<div class="muted">${esc(p.variacao)}</div>` : ''}
-          <div class="row" style="margin-top:8px">
+          <div class="row">
             ${c ? `<span class="badge" style="${corBadge(c.cor)}">${esc(c.nome)}</span>` : ''}
             ${co ? `<span class="badge nevoa">${ic('sparkle')}${esc(co.nome)}</span>` : ''}
             ${p.sku ? `<span class="badge nevoa">${esc(p.sku)}</span>` : ''}

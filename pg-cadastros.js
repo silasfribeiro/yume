@@ -69,7 +69,7 @@ async function excluir(t, item) {
 
 function pagina(el, aba, titulo, botao, corpo) {
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Produtos', ...botao })}
+    ${cabecalho({ titulo: 'Produtos', sub: 'Catálogo e estoque', ...botao })}
     ${abasProdutos(aba)}
     <div class="card" style="max-width:760px">${titulo ? `<h3>${titulo}</h3>` : ''}${corpo}</div>`;
   ligarAbas(el);
@@ -98,7 +98,7 @@ export function renderColecoes(el) {
 }
 
 export function renderCombos(el) {
-  el.innerHTML = `${cabecalho({ titulo: 'Produtos', principal: { id: 'addCombo', icone: 'plus', texto: 'Novo combo' } })}${abasProdutos('combos')}<div style="max-width:760px">${cartaoCombos().replace(/<button class="btn sm" id="addCombo">[\s\S]*?<\/button>/, '')}</div>`;
+  el.innerHTML = `${cabecalho({ titulo: 'Produtos', sub: 'Catálogo e estoque', principal: { id: 'addCombo', icone: 'plus', texto: 'Novo combo' } })}${abasProdutos('combos')}<div style="max-width:760px">${cartaoCombos().replace(/<button class="btn sm" id="addCombo">[\s\S]*?<\/button>/, '')}</div>`;
   ligarAbas(el);
   ligarCombos(el);
 }

@@ -12,7 +12,7 @@ export function etiquetaDe(produtoId) { estado.qtd = { [produtoId]: 1 }; locatio
 export function render(el) {
   const ativos = S.produtos.filter(p => p.ativo);
   el.innerHTML = `
-    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: 'Etiquetas com QR code' })}
+    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: 'Etiquetas com QR code', sub: 'Imprima e use para vender no caixa' })}
     <p class="small muted" style="margin-top:0">Escolha quantas etiquetas de cada produto e imprima. No caixa, toque em <b>Ler QR</b> e aponte a câmera: o produto entra na venda na hora.
       O QR leva o código (SKU) do produto, quando ele tem; senão, um código interno do Yume.</p>
     <div class="card">

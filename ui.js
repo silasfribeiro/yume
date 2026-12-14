@@ -206,7 +206,7 @@ export function cabecalho({ voltar = null, titulo = '', sub = '', selo = '', pri
         <div class="mais-menu" role="menu" hidden>${lista.map(a => botao(a, 'mais-item')).join('')}</div></div>` : '';
   const acoes = extra + menu + (principal ? botao(principal, 'btn sm') : '');
   return `<div class="page-head">
-    <div class="ph-titulo">${vol}${titulo ? `<div class="row" style="gap:8px"><h1>${titulo}</h1>${selo}</div>` : ''}${sub ? `<div class="small muted">${sub}</div>` : ''}</div>
+    <div class="ph-titulo">${vol}${titulo ? `<div class="row" style="gap:8px"><h1>${titulo}</h1>${selo}</div>` : ''}<div class="small muted ph-sub">${sub || '&nbsp;'}</div></div>
     ${acoes ? `<div class="ph-acoes">${acoes}</div>` : ''}
   </div>`;
 }

@@ -7,7 +7,7 @@ import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $, cabecalho
 
 export async function render(el) {
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Configurações' })}
+    ${cabecalho({ titulo: 'Configurações', sub: 'Nuvem, backup e lixeira' })}
     <p class="small muted" style="margin-top:0">Categorias, coleções, combos e locais de estoque agora ficam em <a href="#/produtos/categorias">Produtos</a>.</p>
     <div class="grid g2 stack-sm" style="align-items:start">
       <div class="stack">

@@ -36,7 +36,7 @@ export async function render(el, _, vivo) {
   const aReceber = abertas.reduce((s, e) => s + totalEncomenda(e) - (Number(e.sinal) || 0), 0);
 
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova encomenda' } })}
+    ${cabecalho({ titulo: 'Vendas', sub: 'Faturamento e lucro', principal: { id: 'nova', icone: 'plus', texto: 'Nova encomenda' } })}
     ${abasVendas('encomendas')}
     <div class="grid g3 stack-sm" style="margin-bottom:14px">
       <div class="stat hl"><div class="lbl">Em aberto</div><div class="num">${abertas.length}</div><div class="small">${abertas.filter(e => e.data_entrega && e.data_entrega < hoje()).length} atrasada(s)</div></div>

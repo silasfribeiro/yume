@@ -29,7 +29,7 @@ function configBox(onSave) {
 const ABAS_BOX = [['', 'Resumo'], ['contagem', 'Contagem'], ['vender', 'Vender'], ['levar', 'Levar ao Box'], ['custos', 'Custos']];
 function cabecalhoBox(B, aba) {
   const bs = boxes();
-  return `${cabecalho({ titulo: esc(B.nome), sub: 'O que vende e o que não vende no Box', mais: [{ icone: 'plus', texto: 'Novo Box', attrs: 'data-novo-box' }] })}
+  return `${cabecalho({ titulo: esc(B.nome), sub: 'Vendas e estoque do Box', mais: [{ icone: 'plus', texto: 'Novo Box', attrs: 'data-novo-box' }] })}
     ${bs.length > 1 ? `<div class="chips" data-qual-box style="margin-bottom:10px">${bs.map(b => `<button type="button" class="chip ${b.id === B.id ? 'on' : ''}" data-box="${b.id}">${esc(b.nome)}</button>`).join('')}</div>` : ''}
     <div class="tabs" data-abas-box>${ABAS_BOX.map(([k, n]) => `<button type="button" data-aba="${k}" class="${k === aba ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 }
@@ -115,7 +115,7 @@ export async function renderCustos(el) {
 
 export async function render(el, _, vivo) {
   const B = box(), A = atelie();
-  if (!B) { el.innerHTML = cabecalho({ titulo: 'Box' }) + vazio('Nenhum Box em funcionamento. Quando vocês tiverem um espaço num Box, cadastre aqui.', 'store', `<button class="btn" id="nb">${ic('plus')}Novo Box</button>`); $('#nb', el).onclick = novoBox; return; }
+  if (!B) { el.innerHTML = cabecalho({ titulo: 'Box', sub: 'Vendas e estoque do Box' }) + vazio('Nenhum Box em funcionamento. Quando vocês tiverem um espaço num Box, cadastre aqui.', 'store', `<button class="btn" id="nb">${ic('plus')}Novo Box</button>`); $('#nb', el).onclick = novoBox; return; }
 
   el.innerHTML = `
     ${cabecalhoBox(B, '')}

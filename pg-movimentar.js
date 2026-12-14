@@ -22,7 +22,7 @@ export async function render(el) {
   const opt = (sel) => locs.map(l => `<option value="${l.id}" ${sel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('');
 
   el.innerHTML = `
-    ${cabecalho({ voltar: { id: 'voltar' }, titulo: 'Movimentar estoque' })}
+    ${cabecalho({ voltar: { id: 'voltar' }, titulo: 'Movimentar estoque', sub: 'Entradas, transferências e correções' })}
     <div class="seg" id="tabs">
       <button data-a="entrada">Entrada</button>
       <button data-a="transferencia">Transferir</button>

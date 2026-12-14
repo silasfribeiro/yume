@@ -276,3 +276,13 @@ h3 .icon{vertical-align:-4px;margin-right:2px}
 @media(max-width:520px){[data-mais] span{display:none}[data-mais]{padding:6px 10px}}
 nav.bottom a.so-desktop{display:none}
 @media(min-width:900px){nav.bottom a.so-desktop{display:flex}}
+@media(max-width:620px){
+  .filtros-linha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;align-items:end}
+  .filtros-linha > #per label.f{display:none}
+  .filtros-linha > #per > .row.field > div:first-child select{min-width:0!important}
+  .filtros-linha select.in, .filtros-produtos select.in{min-height:36px;padding:6px 8px;font-size:.82rem;border-radius:10px;max-width:none!important;width:100%;text-overflow:ellipsis}
+  .filtros-linha > #per [data-custom]{grid-column:1/-1}
+  .filtros-produtos{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center}
+  .filtros-produtos label{font-size:.78rem}
+}
+.ph-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

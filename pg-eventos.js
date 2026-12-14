@@ -68,7 +68,7 @@ export async function renderLista(el, _, vivo) {
   }
   if (mesAtual) agendaHTML += '</div>';
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Eventos', principal: { id: 'novo', icone: 'plus', texto: 'Novo evento' } })}
+    ${cabecalho({ titulo: 'Eventos', sub: 'Feiras e eventos', principal: { id: 'novo', icone: 'plus', texto: 'Novo evento' } })}
     ${S.eventos.length ? `
     <div class="seg" id="abaEv"><button data-v="agenda" class="${estadoEv.aba === 'agenda' ? 'on' : ''}">Agenda (${proximos.length})</button><button data-v="anteriores" class="${estadoEv.aba === 'anteriores' ? 'on' : ''}">Anteriores (${anteriores.length})</button></div>
     ${estadoEv.aba === 'agenda'

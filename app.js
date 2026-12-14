@@ -19,6 +19,7 @@ import * as cadastros from './pg-cadastros.js';
 import * as lixeira from './pg-lixeira.js';
 import * as encomendas from './pg-encomendas.js';
 import * as etiquetas from './pg-etiquetas.js';
+import * as guia from './guia.js';
 
 const BRAND = (window.APP_CONFIG || {}).BRAND || 'Yume';
 document.title = `${BRAND} · Estoque`;
@@ -32,6 +33,7 @@ const rotas = [
   [/^\/produtos\/combos$/, cadastros.renderCombos, 'produtos'],
   [/^\/produtos\/locais$/, cadastros.renderLocais, 'produtos'],
   [/^\/lixeira$/, lixeira.render, 'config'],
+  [/^\/ajuda$/, guia.render, 'config'],
   [/^\/encomendas$/, encomendas.render, 'vendas'],
   [/^\/etiquetas$/, etiquetas.render, 'produtos'],
   [/^\/produto\/([\w-]+)$/, produtos.renderDetalhe, 'produtos'],
@@ -327,7 +329,8 @@ async function abrirApp() {
   desenharSync();
   document.getElementById('view').innerHTML = loading();
   await carregarTudo();
-  rotear();
+  await rotear();
+  guia.tourPrimeiraVez();
 }
 
 (async function boot() {

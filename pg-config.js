@@ -7,7 +7,7 @@ import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $, cabecalho
 
 export async function render(el) {
   el.innerHTML = `
-    ${cabecalho({ titulo: 'Configurações', sub: 'Nuvem, backup e lixeira' })}
+    ${cabecalho({ titulo: 'Configurações', sub: 'Nuvem, backup, lixeira e guia' })}
     <p class="small muted" style="margin-top:0">Categorias, coleções, combos e locais de estoque agora ficam em <a href="#/produtos/categorias">Produtos</a>.</p>
     <div class="grid g2 stack-sm" style="align-items:start">
       <div class="stack">
@@ -17,6 +17,8 @@ export async function render(el) {
         <div class="card"><h3>${ic('download')} App para Android e iPhone</h3>
           <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia. Ele se atualiza sozinho. No iPhone: abra no Safari › Compartilhar › Adicionar à Tela de Início.</p>
           <a class="btn sec" href="android.html">${ic('download')}Baixar o app Android</a></div>
+        <a class="card" href="#/ajuda" style="display:block;text-decoration:none;color:inherit"><div class="row between"><h3>${ic('sparkle')} Guia do Yume</h3><span class="small muted">abrir ›</span></div>
+          <p class="small" style="margin:6px 0 0">Como o app funciona, onde achar cada coisa e o tour guiado de novo.</p></a>
         <a class="card" href="#/lixeira" style="display:block;text-decoration:none;color:inherit"><div class="row between"><h3>${ic('trash')} Lixeira</h3><span class="small muted">${listaLixeira().length ? listaLixeira().length + ' item(ns) ›' : 'vazia ›'}</span></div>
           <p class="small" style="margin:6px 0 0">Excluiu algo sem querer? O que vocês apagam fica 30 dias aqui e dá para restaurar.</p></a>
         <div class="card"><h3>${ic('backup')} Relatório e backup</h3>

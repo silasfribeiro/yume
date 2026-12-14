@@ -63,7 +63,7 @@ export async function render(el, localId, vivo) {
     $('#ver', barra).onclick = finalizar;
   };
 
-  const finalizar = () => {
+  const finalizar = ({ focarDesconto = false } = {}) => {
     const itens = Object.entries(carrinho).filter(([, v]) => v > 0).map(([id, v]) => ({ p: prod(id), q: v }));
     if (!itens.length) return;
     const sub = itens.reduce((s, x) => s + x.q * x.p.preco, 0);
@@ -108,6 +108,7 @@ export async function render(el, localId, vivo) {
         $('#receb', m).oninput = calcTroco;
         $('#desc', m).oninput = recalcular;
         recalcular();
+        if (focarDesconto) setTimeout(() => $('#desc', m).focus(), 250);
         $('#itens', m).onclick = e => {
           const b = e.target.closest('[data-d]'); if (!b) return;
           const li = b.closest('[data-id]'); const id = li.dataset.id;
@@ -143,13 +144,44 @@ export async function render(el, localId, vivo) {
     });
   };
 
-  $('#lerQR', el).onclick = () => lerQR(texto => {
-    const p = acharProduto(texto);
-    if (!p) { toast('Esse código não é de nenhum produto cadastrado', true); return; }
-    if (disp(p.id) <= 0) { toast(`${p.nome}: acabou o estoque aqui`, true); return; }
-    carrinho[p.id] = (carrinho[p.id] || 0) + 1;
-    desenhar(); atualizarBarra(); toast(`+1 ${p.nome} (${carrinho[p.id]} no carrinho)`);
-  }, 'Ler produtos');
+  $('#lerQR', el).onclick = () => {
+    const resumoQR = ctl => {
+      const its = Object.entries(carrinho).filter(([, v]) => v > 0);
+      const un = its.reduce((s, [, v]) => s + v, 0);
+      const cb = aplicarCombos(carrinho);
+      const tot = its.reduce((s, [id, v]) => s + v * prod(id).preco, 0) - cb.desconto;
+      ctl.rodape.innerHTML = `<div class="row between" style="margin-top:12px;gap:10px">
+        <div><div class="num">${money(tot)}</div><div class="small muted">${un} item(ns) na venda${cb.desconto ? ` · combo −${money(cb.desconto)}` : ''}</div></div>
+        <button class="btn" id="qrFim" ${un ? '' : 'disabled'}>${ic('check')}Finalizar venda</button></div>`;
+      const f = ctl.rodape.querySelector('#qrFim'); if (f) f.onclick = () => { ctl.close(); finalizar({ focarDesconto: true }); };
+    };
+    lerQR((texto, ctl) => {
+      const p = acharProduto(texto);
+      if (!p) { toast('Esse código não é de nenhum produto cadastrado', true); return; }
+      const max = disp(p.id);
+      if (max <= 0) { toast(`${p.nome}: acabou o estoque aqui`, true); return; }
+      ctl.pausar();
+      ctl.painel.innerHTML = `<div class="card" style="margin-top:12px;padding:14px">
+        <div class="row between"><div><b>${esc(p.nome)}</b><div class="small muted">${money(p.preco)} cada · ${max} disponível(is)</div></div></div>
+        <div class="row" style="gap:10px;margin-top:10px;align-items:center">
+          <span class="small">Quantidade</span>
+          <span class="qty"><button type="button" data-qd="-1">−</button><input id="qrQtd" type="number" min="1" max="${max}" value="1" inputmode="numeric"><button type="button" data-qd="1">+</button></span>
+          <b class="grow" style="text-align:right" id="qrSub">${money(p.preco)}</b></div>
+        <div class="grid g2" style="margin-top:12px"><button type="button" class="btn sec" id="qrCanc">Cancelar</button><button type="button" class="btn" id="qrAdd">${ic('plus')}Adicionar</button></div></div>`;
+      const inp = ctl.painel.querySelector('#qrQtd');
+      const val = () => Math.max(1, Math.min(max, parseInt(inp.value, 10) || 1));
+      const sub = () => { ctl.painel.querySelector('#qrSub').textContent = money(val() * p.preco); };
+      ctl.painel.querySelectorAll('[data-qd]').forEach(b => b.onclick = () => { inp.value = val() + Number(b.dataset.qd); inp.value = val(); sub(); });
+      inp.oninput = sub;
+      ctl.painel.querySelector('#qrCanc').onclick = () => ctl.continuar();
+      ctl.painel.querySelector('#qrAdd').onclick = () => {
+        carrinho[p.id] = (carrinho[p.id] || 0) + val();
+        desenhar(); atualizarBarra(); resumoQR(ctl);
+        toast(`+${val()} ${p.nome}`);
+        ctl.continuar();
+      };
+    }, 'Ler produtos', { aoAbrir: resumoQR });
+  };
   $('#grade', el).onclick = e => {
     const b = e.target.closest('.pos-item'); if (!b) return;
     const id = b.dataset.id;

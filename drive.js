@@ -52,7 +52,12 @@ export async function iniciarDrive() {
       agendar(4000);
     });
     setInterval(() => agendar(0), 2 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') agendar(300); });
+    let escondidoEm = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { escondidoEm = Date.now(); return; }
+      if (escondidoEm && Date.now() - escondidoEm > 3 * 60e3 && renovarAcessoSeVenceu()) return;
+      agendar(300);
+    });
     window.addEventListener('online', () => agendar(300));
   }
   if (conectado()) {
@@ -96,7 +101,13 @@ export async function tratarRetornoDoGoogle() {
   let volta = '#/';
   try { const st = JSON.parse(atob(p.get('state') || '')); volta = st.volta || '#/'; } catch (_) {}
   history.replaceState(null, '', location.pathname + location.search + volta);
-  if (p.get('error')) return { erro: p.get('error'), volta };
+  let silencioso = false; try { silencioso = !!JSON.parse(atob(p.get('state') || '')).silencioso; } catch (_) {}
+  if (p.get('error')) {
+    // Renovação automática que não deu (ex.: saiu da conta Google): espera um tempo antes de tentar de novo
+    if (silencioso) { localStorage.setItem('yume_renovar_falhou', String(Date.now())); return { volta, silencioso: true }; }
+    return { erro: p.get('error'), volta };
+  }
+  localStorage.removeItem('yume_renovar_falhou');
   const t = { t: p.get('access_token'), exp: Date.now() + (Number(p.get('expires_in')) || 3600) * 1000 };
   localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
   try {
@@ -109,7 +120,7 @@ export async function tratarRetornoDoGoogle() {
 }
 
 /** Vai para a tela do Google e volta para [volta] (rota do app). [acao] é lembrada para depois. */
-export function entrarComGoogle({ volta = location.hash || '#/', acao = null, escolherConta = false } = {}) {
+export function entrarComGoogle({ volta = location.hash || '#/', acao = null, escolherConta = false, silencioso = false } = {}) {
   const redirect = location.origin + location.pathname;
   const q = new URLSearchParams({
     client_id: CLIENT_ID,
@@ -117,12 +128,29 @@ export function entrarComGoogle({ volta = location.hash || '#/', acao = null, es
     response_type: 'token',
     scope: ESCOPOS,
     include_granted_scopes: 'true',
-    state: btoa(JSON.stringify({ volta, acao })),
+    state: btoa(JSON.stringify({ volta, acao, silencioso })),
   });
   const email = emailGoogle();
   if (email && !escolherConta) q.set('login_hint', email);
   if (escolherConta) q.set('prompt', 'select_account');
+  else if (silencioso) q.set('prompt', 'none'); // volta na hora, sem mostrar nada, se a conta já está conectada
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
+}
+
+/**
+ * O acesso ao Google vale 1 hora. Quando vence, o app vai ao Google e volta sozinho
+ * (em menos de um segundo, sem pedir nada), em vez de mostrar "Toque para sincronizar".
+ * Só faz isso em momentos seguros: ao abrir o app ou ao voltar para ele, sem nada aberto na tela.
+ */
+export function renovarAcessoSeVenceu() {
+  if (!conectado() || tokenValido() || !navigator.onLine || !lerToken()) return false;
+  const agora = Date.now();
+  if (agora - Number(localStorage.getItem('yume_renovar_falhou') || 0) < 6 * 3600e3) return false; // não deu da última vez
+  if (agora - Number(sessionStorage.getItem('yume_renovar_tentou') || 0) < 2 * 60e3) return false;  // evita ficar em volta
+  if (document.querySelector('.modal-bg, .cart-bar')) return false; // tem algo sendo feito na tela
+  sessionStorage.setItem('yume_renovar_tentou', String(agora));
+  entrarComGoogle({ volta: location.hash || '#/', silencioso: true });
+  return true;
 }
 
 export function sairDoGoogle() {
@@ -232,7 +260,7 @@ export async function sincronizar() {
   if (rodando) return rodando;
   rodando = (async () => {
     if (!navigator.onLine) { setStatus('offline', 'Sem internet. Os dados estão salvos no aparelho.'); return; }
-    if (!tokenValido()) { setStatus('entrar', 'Toque para sincronizar'); return; }
+    if (!tokenValido()) { if (document.visibilityState === 'visible' && location.hash.replace(/^#/, '').split('/')[1] !== 'caixa' && renovarAcessoSeVenceu()) return; setStatus('entrar', 'Toque para sincronizar'); return; }
     setStatus('sincronizando');
     try {
       for (let tentativa = 0; tentativa < 3; tentativa++) {

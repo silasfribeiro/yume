@@ -1,5 +1,6 @@
 import { carregarTudo } from './db.js';
 import { abrir, temDados, semear, aoMudar, pedirArmazenamentoPersistente } from './localdb.js';
+import { renovarAcessoSeVenceu } from './drive.js';
 import { iniciarDrive, tratarRetornoDoGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync, aoMudarStatus, conectado, tokenValido,
   googleConfigurado, emailGoogle, procurarDadosDaConta, conectarArquivos, criarEquipe, temAcesso, escolherArquivosDoConvite } from './drive.js';
 import { importarArquivo } from './backup.js';
@@ -268,6 +269,7 @@ async function abrirApp() {
   const retorno = await tratarRetornoDoGoogle();
   const temLocal = await abrir();
   await iniciarDrive();
+  if (!retorno && renovarAcessoSeVenceu()) return; // vai ao Google e volta sozinho
   const convite = location.hash.match(/^#\/convite\/([\w-]+)\.([\w-]+)/);
   if (convite) return telaConvite([convite[1], convite[2]], retorno?.erro ? 'O Google não autorizou. Tente de novo.' : '');
 

@@ -17,6 +17,7 @@ import * as produzir from './pg-produzir.js';
 import * as cadastros from './pg-cadastros.js';
 import * as lixeira from './pg-lixeira.js';
 import * as encomendas from './pg-encomendas.js';
+import * as etiquetas from './pg-etiquetas.js';
 
 const BRAND = (window.APP_CONFIG || {}).BRAND || 'Yume';
 document.title = `${BRAND} · Estoque`;
@@ -31,6 +32,7 @@ const rotas = [
   [/^\/produtos\/locais$/, cadastros.renderLocais, 'produtos'],
   [/^\/lixeira$/, lixeira.render, 'config'],
   [/^\/encomendas$/, encomendas.render, 'vendas'],
+  [/^\/etiquetas$/, etiquetas.render, 'produtos'],
   [/^\/produto\/([\w-]+)$/, produtos.renderDetalhe, 'produtos'],
   [/^\/movimentar$/, movimentar.render, 'produtos'],
   [/^\/vendas$/, vendas.render, 'vendas'],

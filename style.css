@@ -239,3 +239,17 @@ header.top .brand .icon{color:var(--folha)}
 .filtros-linha{flex-wrap:wrap;margin-bottom:12px}
 .filtros-linha > #per > .row.field{margin-bottom:0;flex-wrap:nowrap}
 .filtros-linha > select{width:auto}
+
+/* Etiquetas com QR code: só aparecem na impressão. */
+#impressao{display:none}
+@media print{
+  @page{margin:8mm}
+  body.imprimindo{background:#fff !important}
+  body.imprimindo > *{display:none !important}
+  body.imprimindo #impressao{display:flex !important;flex-wrap:wrap;gap:3mm;background:#fff;padding:0}
+  .etq{width:var(--etq);border:0.3mm dashed #999;border-radius:2mm;padding:2mm;text-align:center;break-inside:avoid;font-family:'Nunito',sans-serif;color:#000;display:flex !important;flex-direction:column;align-items:center;justify-content:center}
+  .etq-qr{width:calc(var(--etq) - 8mm)}
+  .etq-qr svg{width:100%;height:auto;display:block !important}
+  .etq-nome{font-size:7pt;font-weight:700;line-height:1.15;margin-top:1mm;max-height:2.4em;overflow:hidden}
+  .etq-preco{font-size:9pt;font-weight:800}
+}

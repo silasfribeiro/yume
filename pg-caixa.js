@@ -1,6 +1,7 @@
 import { sb, S, q, cat, loc, est, prod, canalDoLocal, recarregarEstoque, pagNome } from './db.js';
 import { ic, esc, money, num, toast, modal, vazio, parseNum, $ } from './ui.js';
 import { aplicarCombos, textoCombos } from './combos.js';
+import { lerQR, acharProduto } from './qr.js';
 
 export async function render(el, localId, vivo) {
   const local = loc(localId);
@@ -27,7 +28,7 @@ export async function render(el, localId, vivo) {
       <div class="stat verde" style="padding:10px 14px;text-align:right"><div class="lbl">Vendido hoje</div><div class="num" id="tdia">${money(totalDia)}</div><div class="small" id="vdia">${vendasDia} venda(s)</div></div>
     </div>
     ${local.tipo === 'atelie' ? `<div class="tabs" id="canal" style="max-width:360px"><button data-c="atelie" class="on">Venda direta</button><button data-c="online">Loja online</button></div>` : ''}
-    <div class="search field">${ic('search')}<input class="in" id="busca" placeholder="Buscar produto..."></div>
+    <div class="row field" style="gap:8px;flex-wrap:nowrap"><div class="search grow" style="margin:0">${ic('search')}<input class="in" id="busca" placeholder="Buscar produto..."></div><button class="btn sec" id="lerQR" style="flex:none">${ic('qr')}Ler QR</button></div>
     <div class="chips field" id="chips"><button class="chip on" data-c="">Todos</button>${S.categorias.map(c => `<button class="chip" data-c="${c.id}">${esc(c.nome)}</button>`).join('')}</div>
     <div id="grade"></div><div style="height:90px"></div>`;
 
@@ -142,6 +143,13 @@ export async function render(el, localId, vivo) {
     });
   };
 
+  $('#lerQR', el).onclick = () => lerQR(texto => {
+    const p = acharProduto(texto);
+    if (!p) { toast('Esse código não é de nenhum produto cadastrado', true); return; }
+    if (disp(p.id) <= 0) { toast(`${p.nome}: acabou o estoque aqui`, true); return; }
+    carrinho[p.id] = (carrinho[p.id] || 0) + 1;
+    desenhar(); atualizarBarra(); toast(`+1 ${p.nome} (${carrinho[p.id]} no carrinho)`);
+  }, 'Ler produtos');
   $('#grade', el).onclick = e => {
     const b = e.target.closest('.pos-item'); if (!b) return;
     const id = b.dataset.id;

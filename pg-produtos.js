@@ -1,6 +1,7 @@
 import { sb, S, q, cat, col, loc, prod, est, estTotal, estPorLocal, estoqueBaixo, atelie, locaisFixos, recarregarEstoque, recarregarProdutos, uploadFoto, canalNome } from './db.js';
 import { corBadge, ic, esc, money, num, toast, modal, confirmar, vazio, fotoHTML, parseNum, redimensionar, baixarArquivo, csv, dataHoraBR, qtyHTML, bindQty, $ } from './ui.js';
 import { abasProdutos, ligarAbas } from './pg-cadastros.js';
+import { etiquetaDe } from './pg-etiquetas.js';
 
 const filtro = { busca: '', cat: '', col: '', local: '', inativos: false };
 
@@ -39,6 +40,7 @@ export async function renderLista(el) {
       <div class="row">
         <a class="btn sec sm" href="#/produzir">${ic('clipboard')}O que produzir</a>
         <a class="btn sec sm" href="#/movimentar">${ic('swap')}Movimentar</a>
+        <a class="btn sec sm" href="#/etiquetas">${ic('qr')}Etiquetas</a>
         <button class="btn sec sm" id="exp">${ic('download')}CSV</button>
         <button class="btn sm" id="novo">${ic('plus')}Novo</button>
       </div></div>
@@ -262,6 +264,7 @@ export async function renderDetalhe(el, id, vivo) {
   el.innerHTML = `
     <div class="page-head"><a class="btn ghost sm" href="#/produtos">${ic('back')}Produtos</a>
       <div class="row">
+        <button class="btn sec sm" id="etq">${ic('qr')}Etiqueta</button>
         <button class="btn sec sm" id="dup">${ic('copy')}Duplicar</button>
         <button class="btn sec sm" id="ed">${ic('edit')}Editar</button>
       </div></div>
@@ -306,6 +309,7 @@ export async function renderDetalhe(el, id, vivo) {
   el.appendChild(st);
 
   $('#ed', el).onclick = () => formProduto(p);
+  $('#etq', el).onclick = () => etiquetaDe(p.id);
   $('#dup', el).onclick = () => formProduto(p, { duplicar: true });
   $('#ent', el).onclick = () => entradaRapida(p);
   $('#corr', el).onclick = () => corrigirEstoque(p);

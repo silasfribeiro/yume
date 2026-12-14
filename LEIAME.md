@@ -18,7 +18,7 @@ Administrador, com os mesmos dados, usando a própria conta Google.
 Também dá para baixar e restaurar um arquivo em Configurações.
 
 **Google Cloud** (já configurado uma vez): ID do cliente OAuth do tipo Web com as origens
-`https://silasfribeiro.github.io` e `http://localhost:8123`; chave de API restrita ao site;
+`https://silasfribeiro.github.io` (redirecionamento `https://silasfribeiro.github.io/yume/`); chave de API restrita ao site;
 Google Drive API e Google Picker API ativadas.
 
 Arquivos do sistema antigo (podem ser apagados depois da migração): `schema.sql`,

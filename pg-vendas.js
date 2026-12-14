@@ -39,12 +39,26 @@ const estado = { per: 'mes', ini: diaISO(new Date(Date.now() - 6 * 864e5)), fim:
 /** Vender lendo QR: escolhe o local (evento em andamento primeiro) e já abre a câmera. */
 export async function venderComQRAqui() {
   const { venderComQR } = await import('./pg-caixa.js');
-  const aberto = S.eventos.filter(e => e.status === 'aberto').map(e => S.locais.find(l => l.evento_id === e.id)).filter(Boolean);
-  const ls = [...aberto, ...S.locais.filter(l => l.ativo !== false && l.tipo !== 'evento')];
-  if (ls.length === 1) return venderComQR(ls[0].id);
+  // eventos: em andamento, acontecendo hoje ou com a mala já montada
+  const hoje = diaISO();
+  const naMala = l => S.estoque.some(x => x.local_id === l.id && x.quantidade > 0);
+  const evs = S.eventos.filter(e => e.status !== 'fechado').map(e => ({ e, l: S.locais.find(l => l.evento_id === e.id) })).filter(x => x.l)
+    .filter(({ e, l }) => e.status === 'aberto' || naMala(l) || (e.data_inicio && e.data_inicio <= hoje && (e.data_fim || e.data_inicio) >= hoje))
+    .sort((a, b) => (b.e.status === 'aberto') - (a.e.status === 'aberto') || String(a.e.data_inicio || '').localeCompare(String(b.e.data_inicio || '')));
+  const fixos = S.locais.filter(l => l.ativo !== false && l.tipo !== 'evento');
+  const ls = [...evs.map(x => x.l), ...fixos];
+  const ir = async (lid) => {
+    const ev = evs.find(x => x.l.id === lid)?.e;
+    if (ev && ev.status === 'planejado') { await q(sb.from('eventos').update({ status: 'aberto' }).eq('id', ev.id)); ev.status = 'aberto'; }
+    venderComQR(lid);
+  };
+  if (ls.length === 1) return ir(ls[0].id);
+  const etiqueta = l => { const x = evs.find(v => v.l.id === l.id); if (!x) return ''; return x.e.status === 'aberto' ? '<span class="badge">em andamento</span>' : x.e.data_inicio === hoje ? '<span class="badge">hoje</span>' : '<span class="badge manteiga">mala pronta</span>'; };
+  const nome = l => { const x = evs.find(v => v.l.id === l.id); return x ? x.e.nome : l.nome; };
   modal(`<div class="mh"><h2>Vender com QR: de onde saem os produtos?</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
-    <div class="list">${ls.map(l => `<button type="button" class="li" data-l="${l.id}" style="width:100%;text-align:left;background:none;border:0;cursor:pointer">${ic(l.tipo === 'box' ? 'store' : l.tipo === 'evento' ? 'calendar' : 'home')}<b class="grow">${esc(l.nome)}</b>${l.tipo === 'evento' ? '<span class="badge">agora</span>' : ''}${ic('qr')}</button>`).join('')}</div>`, {
-    onMount: (m, close) => m.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { close(); venderComQR(b.dataset.l); })
+    <div class="list">${ls.map(l => `<button type="button" class="li" data-l="${l.id}" style="width:100%;text-align:left;background:none;border:0;cursor:pointer">${ic(l.tipo === 'box' ? 'store' : l.tipo === 'evento' ? 'calendar' : 'home')}<b class="grow">${esc(nome(l))}</b>${etiqueta(l)}${ic('qr')}</button>`).join('')}</div>
+    ${evs.length ? '' : '<p class="small muted" style="margin:12px 0 0">Vai vender num evento? Ele aparece aqui no dia do evento ou depois de montar a mala (Eventos › o evento › Montar a mala).</p>'}`, {
+    onMount: (m, close) => m.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { close(); ir(b.dataset.l); })
   });
 }
 

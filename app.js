@@ -283,3 +283,38 @@ async function abrirApp() {
 
 // Offline e instalação na tela de início.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Fileiras de botões de filtro que rolam para o lado ganham uma setinha no fim
+// (e no começo, depois de rolar), para mostrar que tem mais opções escondidas.
+function corDeFundo(el) {
+  for (let e = el.parentElement; e; e = e.parentElement) {
+    const c = getComputedStyle(e).backgroundColor;
+    if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+  }
+  return getComputedStyle(document.body).backgroundColor;
+}
+function prepararSetinhas() {
+  document.querySelectorAll('.chips').forEach(ch => {
+    if (ch.parentElement.classList.contains('chips-wrap')) return;
+    const w = document.createElement('div');
+    w.className = 'chips-wrap';
+    ch.parentNode.insertBefore(w, ch); w.appendChild(ch);
+    const dir = document.createElement('button'); dir.type = 'button'; dir.className = 'chips-seta dir'; dir.textContent = '›'; dir.setAttribute('aria-label', 'Ver mais');
+    const esq = document.createElement('button'); esq.type = 'button'; esq.className = 'chips-seta esq'; esq.textContent = '‹'; esq.setAttribute('aria-label', 'Voltar');
+    w.append(esq, dir);
+    w.style.setProperty('--fundo-seta', corDeFundo(w));
+    const atualizar = () => {
+      const max = ch.scrollWidth - ch.clientWidth;
+      dir.hidden = max <= 2 || ch.scrollLeft >= max - 2;
+      esq.hidden = ch.scrollLeft <= 2;
+    };
+    dir.onclick = () => ch.scrollBy({ left: ch.clientWidth * 0.7 });
+    esq.onclick = () => ch.scrollBy({ left: -ch.clientWidth * 0.7 });
+    ch.addEventListener('scroll', atualizar, { passive: true });
+    new ResizeObserver(atualizar).observe(ch);
+    atualizar();
+  });
+}
+let esperaSetinhas = null;
+new MutationObserver(() => { clearTimeout(esperaSetinhas); esperaSetinhas = setTimeout(prepararSetinhas, 50); })
+  .observe(document.body, { childList: true, subtree: true });

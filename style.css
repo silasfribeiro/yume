@@ -224,7 +224,11 @@ header.top .brand .icon{color:var(--folha)}
 .icon.girando{animation:girar 1s linear infinite}
 @keyframes girar{to{transform:rotate(360deg)}}
 
-/* Em telas largas, os botões de filtro quebram linha (nada fica escondido para o lado). */
-@media (min-width:700px){.chips{flex-wrap:wrap;overflow:visible}}
-/* No celular continuam rolando para o lado, com um esmaecido indicando que tem mais. */
-@media (max-width:699px){.chips{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:24px}}
+/* Fileira de botões de filtro que rola para o lado: setinha no fim mostra que tem mais. */
+.chips-wrap{position:relative}
+.chips-wrap .chips{scroll-behavior:smooth}
+.chips-seta{position:absolute;top:0;bottom:4px;width:44px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:1.4rem;font-weight:800;color:var(--oliva);padding:0}
+.chips-seta.dir{right:0;background:linear-gradient(90deg,transparent,var(--fundo-seta, #CADBB7) 55%);justify-content:flex-end;padding-right:4px}
+.chips-seta.esq{left:0;background:linear-gradient(270deg,transparent,var(--fundo-seta, #CADBB7) 55%);justify-content:flex-start;padding-left:4px}
+.chips-seta[hidden]{display:none}

@@ -3,6 +3,10 @@ import { ic, esc, money, num, toast, modal, vazio, parseNum, $ } from './ui.js';
 import { aplicarCombos, textoCombos } from './combos.js';
 import { lerQR, acharProduto } from './qr.js';
 
+let abrirCameraAoEntrar = false;
+/** Vai para o caixa do local e já abre a câmera para ler os QR codes. */
+export function venderComQR(localId) { abrirCameraAoEntrar = true; const h = '#/caixa/' + localId; if (location.hash === h) window.rotear?.(); else location.hash = h; }
+
 export async function render(el, localId, vivo) {
   const local = loc(localId);
   if (!local) { el.innerHTML = vazio('Local não encontrado.', 'search', `<a class="btn" href="#/vendas">Voltar</a>`); return; }
@@ -73,15 +77,20 @@ export async function render(el, localId, vivo) {
       <div class="list" id="itens">${itens.map(x => `<div class="li" data-id="${x.p.id}"><div class="grow"><b>${esc(x.p.nome)}</b><div class="small muted">${money(x.p.preco)} cada</div></div>
         <span class="qty"><button type="button" data-d="-1">−</button><input value="${x.q}" readonly><button type="button" data-d="1">+</button></span>
         <b style="min-width:76px;text-align:right">${money(x.q * x.p.preco)}</b></div>`).join('')}</div>
-      <div class="grid g2" style="margin-top:12px">
-        <div class="field"><label class="f">Desconto (R$)</label><input class="in" id="desc" inputmode="decimal" placeholder="0,00"></div>
-        <div class="field"><label class="f">Data</label><input class="in" id="dt" type="datetime-local"></div>
+      <div class="row between small" style="margin:10px 0 4px"><span class="muted">Subtotal</span><span>${money(sub)}</span></div>
+      <div id="cmb"></div>
+      <div class="card" style="padding:12px;margin:10px 0;background:var(--nevoa)">
+        <label class="f" for="desc">Teve algum desconto?</label>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <input class="in" id="desc" inputmode="decimal" placeholder="R$ 0,00" style="max-width:130px">
+          <div class="chips" id="descRap" style="flex:1"><button type="button" class="chip on" data-pc="0">Sem desconto</button><button type="button" class="chip" data-pc="5">5%</button><button type="button" class="chip" data-pc="10">10%</button><button type="button" class="chip" data-pc="15">15%</button></div>
+        </div>
       </div>
+      <div class="row between" style="margin:8px 0 12px"><span><b>Valor final</b></span><span class="num" style="font-size:1.8rem" id="tot">${money(sub)}</span></div>
       <label class="f">Forma de pagamento</label>
       <div class="chips field" id="pags">${Object.entries(pagNome).map(([k, n]) => `<button type="button" class="chip ${k === pag ? 'on' : ''}" data-p="${k}">${n}</button>`).join('')}</div>
-      <div class="field"><input class="in" id="obs" placeholder="Observação (opcional)"></div>
-      <div id="cmb"></div>
-      <div class="row between" style="margin:8px 0 6px"><span class="muted">Total</span><span class="num" style="font-size:1.6rem" id="tot">${money(sub)}</span></div>
+      <div class="grid g2"><div class="field"><input class="in" id="obs" placeholder="Observação (opcional)"></div>
+        <div class="field"><input class="in" id="dt" type="datetime-local" title="Data e hora da venda"></div></div>
       <div id="troco" style="display:none" class="grid g2">
         <div class="field"><label class="f">Recebido em dinheiro (R$)</label><input class="in" id="receb" inputmode="decimal" placeholder="0,00"></div>
         <div class="field"><label class="f">Troco</label><div class="num" id="trc" style="font-size:1.4rem;padding-top:6px">—</div></div>
@@ -106,7 +115,14 @@ export async function render(el, localId, vivo) {
           calcTroco();
         };
         $('#receb', m).oninput = calcTroco;
-        $('#desc', m).oninput = recalcular;
+        $('#desc', m).oninput = () => { $('#descRap', m).querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.pc === '0' && !parseNum($('#desc', m).value))); recalcular(); };
+        $('#descRap', m).onclick = e => {
+          const b = e.target.closest('[data-pc]'); if (!b) return;
+          const s = Object.entries(carrinho).reduce((a, [id, v]) => a + v * prod(id).preco, 0) - aplicarCombos(carrinho).desconto;
+          const v = Math.round(s * Number(b.dataset.pc)) / 100;
+          $('#desc', m).value = v ? String(v.toFixed(2)).replace('.', ',') : '';
+          $('#descRap', m).querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); recalcular();
+        };
         recalcular();
         if (focarDesconto) setTimeout(() => $('#desc', m).focus(), 250);
         $('#itens', m).onclick = e => {
@@ -197,4 +213,5 @@ export async function render(el, localId, vivo) {
   $('#chips', el).onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; catF = b.dataset.c; $('#chips', el).querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); desenhar(); };
   const cn = $('#canal', el); if (cn) cn.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; canal = b.dataset.c; cn.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   desenhar(); atualizarBarra();
+  if (abrirCameraAoEntrar) { abrirCameraAoEntrar = false; $('#lerQR', el)?.click(); }
 }

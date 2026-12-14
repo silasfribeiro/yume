@@ -140,7 +140,7 @@ export async function renderDetalhe(el, id, vivo) {
       <div class="row" style="gap:8px;margin-bottom:6px"><span class="badge ${ev.status === 'planejado' ? 'oliva' : 'nevoa'}">1. Antes</span><span class="badge ${ev.status === 'aberto' ? 'oliva' : 'nevoa'}">2. Durante</span><span class="badge nevoa">3. Depois</span></div>
       <div class="grid g3">
         <button class="btn sec" id="mala">${ic('package')}Montar a mala</button>
-        <a class="btn" href="#/caixa/${L?.id}">${ic('cart')}Abrir caixa rápido</a>
+        <div class="row" style="gap:8px;flex-wrap:nowrap"><a class="btn grow" href="#/caixa/${L?.id}">${ic('cart')}Abrir caixa rápido</a><button class="btn sec" id="qrEv" title="Vender com QR" style="flex:none">${ic('qr')}</button></div>
         <button class="btn sec" id="fechar">${ic('check')}Fechar evento</button>
       </div>
       <p class="small muted" style="margin:10px 0 0">Na mala: <b>${num(unMala)}</b> unidade(s) de ${mala.length} produto(s).</p>
@@ -169,6 +169,7 @@ export async function renderDetalhe(el, id, vivo) {
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost sm" id="del" style="color:var(--erro)">${ic('trash')}Excluir evento</button></div>`;
 
   $('#ed', el).onclick = () => formEvento(ev);
+  const qe = $('#qrEv', el); if (qe && L) qe.onclick = async () => (await import('./pg-caixa.js')).venderComQR(L.id);
   $('#zapR', el).onclick = () => mostrarResumo(ev.nome + (ev.data_inicio ? ' · ' + dataBR(ev.data_inicio + 'T12:00') : ''), vendas, [
     'Mesa + despesas: ' + money(Number(ev.custo_mesa || 0) + totDesp), '✅ Lucro do evento: *' + money(lucro) + '*', unMala ? '🎒 Ainda na mala: ' + unMala + ' un.' : null]);
   $('#addDesp', el).onclick = () => editarDespesa(null, () => window.rotear(), ev.id);

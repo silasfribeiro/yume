@@ -1,6 +1,6 @@
 import { S, prod, estTotal, estoqueBaixo, box, est, vendasPeriodo } from './db.js';
 import { ic, esc, money, num, vazio, barrasEmpilhadas, $ } from './ui.js';
-import { escolherLocalVenda } from './pg-vendas.js';
+import { escolherLocalVenda, venderComQRAqui } from './pg-vendas.js';
 import { lucroReal } from './pg-despesas.js';
 import { listarEncomendas, totalEncomenda } from './pg-encomendas.js';
 import { diaISO, dataBR } from './ui.js';
@@ -52,7 +52,8 @@ export async function render(el, _, vivo) {
   const saud = h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
   el.innerHTML = `
     <div class="page-head"><div><h1>${saud}! 🌿</h1><div class="muted small">Resumo de ${MESES[h.getMonth()]}/${h.getFullYear()}</div></div></div>
-    <div class="grid g3" style="margin-bottom:14px">
+    <div class="grid g4" style="margin-bottom:14px">
+      <button class="btn sec" id="qrV">${ic('qr')}Vender com QR</button>
       <button class="btn" id="nv">${ic('cart')}Nova venda</button>
       <a class="btn sec" href="#/movimentar">${ic('plus')}Entrada / transferência</a>
       <a class="btn sec" href="#/box/contagem">${ic('clipboard')}Contagem do Box</a>
@@ -89,4 +90,5 @@ export async function render(el, _, vivo) {
       <div class="list">${encAbertas.slice(0, 5).map(e => { const atras = e.data_entrega && e.data_entrega < diaISO(); return `<a class="li" href="#/encomendas" style="text-decoration:none"><div class="grow"><b>${esc(e.cliente || 'Cliente')}</b><div class="small muted">${(e.itens || []).reduce((s, i) => s + Number(i.quantidade || 0), 0)} item(ns) · ${money(totalEncomenda(e))}</div></div><span class="badge ${atras ? '' : 'manteiga'}" ${atras ? 'style="background:var(--erro);color:#fff"' : ''}>${e.data_entrega ? (atras ? 'atrasada · ' : '') + dataBR(e.data_entrega + 'T12:00') : 'sem data'}</span></a>`; }).join('')}</div></div>` : ''}
     ${!S.produtos.length ? `<div class="card" style="margin-top:14px">${vazio('Comece cadastrando os produtos 🌿', 'leaf', '<a class="btn" href="#/produtos">Ir para Produtos</a>')}</div>` : ''}`;
   $('#nv', el).onclick = escolherLocalVenda;
+  $('#qrV', el).onclick = venderComQRAqui;
 }

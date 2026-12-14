@@ -36,6 +36,18 @@ export function seletorPeriodo(estado, onChange) {
 
 const estado = { per: 'mes', ini: diaISO(new Date(Date.now() - 6 * 864e5)), fim: diaISO(), canal: '', pag: '' };
 
+/** Vender lendo QR: escolhe o local (evento em andamento primeiro) e já abre a câmera. */
+export async function venderComQRAqui() {
+  const { venderComQR } = await import('./pg-caixa.js');
+  const aberto = S.eventos.filter(e => e.status === 'aberto').map(e => S.locais.find(l => l.evento_id === e.id)).filter(Boolean);
+  const ls = [...aberto, ...S.locais.filter(l => l.ativo !== false && l.tipo !== 'evento')];
+  if (ls.length === 1) return venderComQR(ls[0].id);
+  modal(`<div class="mh"><h2>Vender com QR: de onde saem os produtos?</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
+    <div class="list">${ls.map(l => `<button type="button" class="li" data-l="${l.id}" style="width:100%;text-align:left;background:none;border:0;cursor:pointer">${ic(l.tipo === 'box' ? 'store' : l.tipo === 'evento' ? 'calendar' : 'home')}<b class="grow">${esc(l.nome)}</b>${l.tipo === 'evento' ? '<span class="badge">agora</span>' : ''}${ic('qr')}</button>`).join('')}</div>`, {
+    onMount: (m, close) => m.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { close(); venderComQR(b.dataset.l); })
+  });
+}
+
 export function escolherLocalVenda() {
   const ls = S.locais.filter(l => l.ativo !== false);
   modal(`<div class="mh"><h2>Nova venda: onde?</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
@@ -45,7 +57,7 @@ export function escolherLocalVenda() {
 export async function render(el, _, vivo) {
   el.innerHTML = `
     <div class="page-head"><h1>Vendas</h1>
-      <div class="row"><a class="btn sec sm" href="#/encomendas">${ic('clipboard')}Encomendas</a><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="zapR">${ic('share')}Resumo</button><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
+      <div class="row"><a class="btn sec sm" href="#/encomendas">${ic('clipboard')}Encomendas</a><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="zapR">${ic('share')}Resumo</button><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sec sm" id="qrV">${ic('qr')}Vender com QR</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
     <div class="row filtros-linha" style="align-items:flex-end;gap:10px">
       <div id="per"></div>
       <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -118,6 +130,7 @@ export async function render(el, _, vivo) {
   $('#fcanal', el).onchange = e => { estado.canal = e.target.value; carregar(); };
   $('#fpag', el).onchange = e => { estado.pag = e.target.value; carregar(); };
   $('#nova', el).onclick = escolherLocalVenda;
+  $('#qrV', el).onclick = venderComQRAqui;
   $('#zapR', el).onclick = () => {
     const [a, b] = periodo(estado.per, estado.ini, estado.fim);
     const fimInc = new Date(b - 1);

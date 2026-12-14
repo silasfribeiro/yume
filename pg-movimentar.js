@@ -18,7 +18,7 @@ export async function render(el) {
   const opt = (sel) => locs.map(l => `<option value="${l.id}" ${sel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('');
 
   el.innerHTML = `
-    <div class="page-head"><h1>Movimentar estoque</h1></div>
+    <div class="page-head"><div><button class="btn ghost sm" id="voltar">${ic('back')}Voltar</button><h1>Movimentar estoque</h1></div></div>
     <div class="tabs" id="tabs">
       <button data-a="entrada">Entrada</button>
       <button data-a="transferencia">Transferir</button>
@@ -28,6 +28,7 @@ export async function render(el) {
     <div class="search field" style="margin-top:14px">${ic('search')}<input class="in" id="busca" placeholder="Filtrar produtos..."></div>
     <div class="card" id="lista"></div>
     <div style="height:70px"></div>`;
+  $('#voltar', el).onclick = () => (window.yumeTelas > 1 ? history.back() : (location.hash = '#/produtos'));
 
   const desenharTopo = () => {
     $('#tabs', el).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === aba));

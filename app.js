@@ -75,6 +75,7 @@ async function rotear() {
   if (!view) return;
   const path = location.hash.replace(/^#/, '') || '/';
   const meu = ++seq;
+  window.yumeTelas = (window.yumeTelas || 0) + 1; // quantas telas já abriu (para o botão Voltar)
   for (const [re, fn, k] of rotas) {
     const m = path.match(re);
     if (m) {

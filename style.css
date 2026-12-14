@@ -286,3 +286,6 @@ nav.bottom a.so-desktop{display:none}
   .filtros-produtos label{font-size:.78rem}
 }
 .ph-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aviso-ios{text-align:left;background:var(--manteiga,#f6ecc9);border:1px solid var(--borda-forte);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.passos-ios{margin:6px 0 8px;padding-left:20px;line-height:1.5}
+.passos-ios .icon{width:16px;height:16px;vertical-align:-3px}

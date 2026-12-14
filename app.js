@@ -4,7 +4,7 @@ import { renovarAcessoSeVenceu } from './drive.js';
 import { iniciarDrive, tratarRetornoDoGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync, aoMudarStatus, conectado, tokenValido,
   googleConfigurado, emailGoogle, procurarDadosDaConta, conectarArquivos, criarEquipe, temAcesso, escolherArquivosDoConvite } from './drive.js';
 import { importarArquivo } from './backup.js';
-import { ic, esc, toast, loading, confirmar } from './ui.js';
+import { ic, esc, toast, loading, confirmar, modal } from './ui.js';
 import * as inicio from './pg-inicio.js';
 import * as produtos from './pg-produtos.js';
 import * as movimentar from './pg-movimentar.js';
@@ -139,6 +139,42 @@ async function recarregarTela() {
   try { await carregarTudo(); rotear(); } finally { recarregando = false; }
 }
 
+// ---------------------------------------------------------------- iPhone
+// No iPhone, o app da tela de início guarda os dados separados do Safari, e links
+// (como o convite do WhatsApp) sempre abrem no Safari. Por isso o caminho certo é:
+// instalar primeiro e, dentro do app, colar o link do convite.
+const ehIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const instalado = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const noSafariDoIphone = () => ehIOS && !instalado();
+const passosInstalar = (fim) => `<ol class="small passos-ios">
+    <li>Toque em <b>Compartilhar</b> ${ic('share')} na barra do Safari.</li>
+    <li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li>
+    <li>${fim}</li></ol>`;
+
+/** Lê um link (ou código) de convite colado e devolve [dadosId, fotosId]. */
+function lerConvite(txt) {
+  const m = String(txt || '').match(/convite\/([\w-]+)\.([\w-]+)/) || String(txt || '').trim().match(/^([\w-]{10,})\.([\w-]{10,})$/);
+  return m ? [m[1], m[2]] : null;
+}
+function colarConvite() {
+  modal(`<h2>Tenho um convite</h2>
+    <p class="small muted">Copie o link do convite que mandaram no WhatsApp e cole aqui.</p>
+    <input class="in" id="lnk" placeholder="Cole o link aqui" autocomplete="off" autocapitalize="off">
+    <p class="small" id="lnkErro" style="color:var(--erro);min-height:1em;margin:6px 0 0"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="lnkOk">Continuar</button></div>`, {
+    onMount: (el, close) => {
+      const inp = el.querySelector('#lnk');
+      el.querySelector('#lnkOk').onclick = () => {
+        const ids = lerConvite(inp.value);
+        if (!ids) { el.querySelector('#lnkErro').textContent = 'Esse link não parece ser um convite do Yume.'; return; }
+        close();
+        history.replaceState(null, '', location.pathname + location.search + '#/convite/' + ids.join('.'));
+        telaConvite(ids);
+      };
+      setTimeout(() => inp.focus(), 50);
+    } });
+}
+
 // ---------------------------------------------------------------- Primeira vez neste aparelho
 function telaBoasVindas(msg = '') {
   app.innerHTML = `
@@ -147,9 +183,12 @@ function telaBoasVindas(msg = '') {
       <h1 style="margin-bottom:4px">Estoque e vendas</h1>
       <p class="muted" style="margin-top:0">Agora os dados ficam no seu aparelho e no seu Google Drive 🌿</p>
       ${msg ? `<p class="small" style="color:var(--erro,#b3261e)">${esc(msg)}</p>` : ''}
+      ${noSafariDoIphone() ? `<div class="aviso-ios"><b>No iPhone, instale o app antes de entrar</b>
+        ${passosInstalar('Abra o <b>Yume</b> pela tela de início e entre por lá.')}
+        <p class="small muted" style="margin:0">O que for feito aqui no Safari não aparece no app instalado.</p></div>` : ''}
       <div class="stack" style="text-align:left;gap:10px">
         ${googleConfigurado() ? `<button class="btn full" id="bConta">${ic('cloud')}Entrar com Google</button>
-          <p class="small muted" style="margin:-4px 0 6px">Recebeu um convite? Abra o link que mandaram para você.</p>` : ''}
+          <button class="btn sec full" id="bConvite">${ic('users')}Tenho um link de convite</button>` : ''}
         <label class="btn sec full" style="cursor:pointer">${ic('backup')}Restaurar um arquivo de backup<input type="file" id="bArq" accept=".json,application/json" style="display:none"></label>
         <button class="btn ghost full" id="bZero">Usar sem Google (só neste aparelho)</button>
       </div>
@@ -163,6 +202,7 @@ function telaBoasVindas(msg = '') {
     abrirApp();
   };
   document.getElementById('bConta')?.addEventListener('click', () => entrarComGoogle({ volta: '#/', acao: 'conectar-conta', escolherConta: true }));
+  document.getElementById('bConvite')?.addEventListener('click', colarConvite);
   document.getElementById('bArq').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     ocupado(true);
@@ -187,11 +227,13 @@ function telaPrimeiraVez() {
       <div class="stack" style="text-align:left;gap:10px">
         <button class="btn full" id="bCriar">${ic('cloud')}Começar e guardar no meu Drive</button>
         <p class="small muted" style="margin:-4px 0 6px">Para quem vai criar a equipe. Depois é só convidar a outra pessoa em Configurações.</p>
-        <p class="small"><b>Recebeu um convite?</b> Não toque acima: abra o link que mandaram para você no WhatsApp.</p>
+        <p class="small" style="margin-bottom:0"><b>Recebeu um convite?</b> Não toque acima:</p>
+        <button class="btn sec full" id="bConvite">${ic('users')}Tenho um link de convite</button>
         <button class="btn ghost full" id="bOutra">Usar outra conta Google</button>
       </div>
     </div></div>`;
   document.getElementById('bOutra').onclick = () => { sairDoGoogle(); entrarComGoogle({ volta: '#/', acao: 'conectar-conta', escolherConta: true }); };
+  document.getElementById('bConvite').onclick = colarConvite;
   document.getElementById('bCriar').onclick = async (e) => {
     e.target.disabled = true; e.target.textContent = 'Criando...';
     try {
@@ -205,7 +247,8 @@ function telaPrimeiraVez() {
   };
 }
 // ---------------------------------------------------------------- Convite (link mandado pelo WhatsApp)
-function telaConvite(ids, msg = '') {
+function telaConvite(ids, msg = '', aquiMesmo = false) {
+  if (noSafariDoIphone() && !aquiMesmo && !tokenValido()) return telaConviteInstalar(ids);
   const logado = tokenValido();
   app.innerHTML = `
     <div class="login-wrap"><div class="login card" style="max-width:440px">
@@ -247,6 +290,29 @@ function telaConvite(ids, msg = '') {
       telaConvite(ids, /404|not found/i.test(e.message) ? 'Não encontrei os arquivos. Confira se o convite foi para este e-mail.' : e.message);
     }
   });
+}
+
+function telaConviteInstalar(ids) {
+  const link = location.origin + location.pathname + '#/convite/' + ids.join('.');
+  app.innerHTML = `
+    <div class="login-wrap"><div class="login card" style="max-width:440px">
+      <div class="brand-big">${ic('leaf')}${esc(BRAND)}</div>
+      <h1 style="margin-bottom:4px">Convite para o ${esc(BRAND)}</h1>
+      <p class="muted" style="margin-top:0">No iPhone são 3 passos rápidos:</p>
+      <div class="stack" style="text-align:left;gap:12px">
+        <div><b>1. Copie o convite</b>
+          <button class="btn full" id="bCopiar" style="margin-top:6px">${ic('copy')}Copiar link do convite</button></div>
+        <div><b>2. Instale o app</b>${passosInstalar('Abra o <b>Yume</b> pela tela de início.')}</div>
+        <div><b>3. No app</b>, toque em <b>Tenho um link de convite</b> e cole.</div>
+        <p class="small muted" style="margin:0">Assim os dados ficam no app instalado. Se continuar aqui no Safari, eles não aparecem no app.</p>
+        <button class="btn ghost full" id="bAqui">Continuar aqui no Safari mesmo</button>
+      </div>
+    </div></div>`;
+  document.getElementById('bCopiar').onclick = async (e) => {
+    try { await navigator.clipboard.writeText(link); e.currentTarget.innerHTML = ic('check') + 'Copiado! Agora instale o app'; }
+    catch (_) { prompt('Copie o link do convite:', link); }
+  };
+  document.getElementById('bAqui').onclick = () => telaConvite(ids, '', true);
 }
 
 // ---------------------------------------------------------------- Início

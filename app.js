@@ -2,7 +2,7 @@ import { carregarTudo } from './db.js';
 import { abrir, temDados, semear, aoMudar, pedirArmazenamentoPersistente } from './localdb.js';
 import { iniciarDrive, tratarRetornoDoGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync, aoMudarStatus, conectado, tokenValido,
   googleConfigurado, emailGoogle, procurarDadosDaConta, conectarArquivos, criarEquipe, temAcesso, escolherArquivosDoConvite } from './drive.js';
-import { sistemaAntigoDisponivel, temSessaoAntiga, entrarSistemaAntigo, migrarDoSistemaAntigo, importarArquivo } from './migrar.js';
+import { importarArquivo } from './backup.js';
 import { ic, esc, toast, loading, confirmar } from './ui.js';
 import * as inicio from './pg-inicio.js';
 import * as produtos from './pg-produtos.js';
@@ -122,7 +122,6 @@ async function recarregarTela() {
 
 // ---------------------------------------------------------------- Primeira vez neste aparelho
 function telaBoasVindas(msg = '') {
-  const antigo = sistemaAntigoDisponivel();
   app.innerHTML = `
     <div class="login-wrap"><div class="login card" style="max-width:440px">
       <div class="brand-big">${ic('leaf')}${esc(BRAND)}</div>
@@ -130,12 +129,10 @@ function telaBoasVindas(msg = '') {
       <p class="muted" style="margin-top:0">Agora os dados ficam no seu aparelho e no seu Google Drive 🌿</p>
       ${msg ? `<p class="small" style="color:var(--erro,#b3261e)">${esc(msg)}</p>` : ''}
       <div class="stack" style="text-align:left;gap:10px">
-        ${antigo ? `<button class="btn full" id="bMigrar">${ic('download')}Trazer meus dados do sistema antigo</button>
-          <p class="small muted" style="margin:-4px 0 6px">Para a primeira pessoa: copia produtos, estoque, vendas, eventos e fotos.</p>` : ''}
-        ${googleConfigurado() ? `<button class="btn sec full" id="bConta">${ic('cloud')}Já uso o Yume: entrar com Google</button>
+        ${googleConfigurado() ? `<button class="btn full" id="bConta">${ic('cloud')}Entrar com Google</button>
           <p class="small muted" style="margin:-4px 0 6px">Recebeu um convite? Abra o link que mandaram para você.</p>` : ''}
         <label class="btn sec full" style="cursor:pointer">${ic('backup')}Restaurar um arquivo de backup<input type="file" id="bArq" accept=".json,application/json" style="display:none"></label>
-        <button class="btn ghost full" id="bZero">Começar do zero</button>
+        <button class="btn ghost full" id="bZero">Usar sem Google (só neste aparelho)</button>
       </div>
       <p class="small muted" id="prog" style="margin:12px 0 0"></p>
     </div></div>`;
@@ -143,16 +140,9 @@ function telaBoasVindas(msg = '') {
   const ocupado = (sim) => app.querySelectorAll('button,label.btn').forEach(b => { b.disabled = sim; b.style.pointerEvents = sim ? 'none' : ''; });
   const concluir = (r) => {
     toast(`Pronto! ${r.produtos} produtos e ${r.vendas} vendas no aparelho 🌿`);
-    if (r.semFoto) setTimeout(() => toast(`${r.semFoto} foto(s) não puderam ser copiadas`, true), 2500);
     location.hash = '#/config';
     abrirApp();
   };
-  document.getElementById('bMigrar')?.addEventListener('click', async () => {
-    if (!(await temSessaoAntiga())) return telaLoginAntigo();
-    ocupado(true);
-    try { concluir(await migrarDoSistemaAntigo(t => prog.textContent = t)); }
-    catch (e) { ocupado(false); prog.textContent = ''; toast(e.message, true); }
-  });
   document.getElementById('bConta')?.addEventListener('click', () => entrarComGoogle({ volta: '#/', acao: 'conectar-conta', escolherConta: true }));
   document.getElementById('bArq').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -166,36 +156,35 @@ function telaBoasVindas(msg = '') {
   });
 }
 
-function telaLoginAntigo() {
+
+
+// Entrou com Google e não há dados do Yume nesse Drive.
+function telaPrimeiraVez() {
   app.innerHTML = `
-    <div class="login-wrap"><div class="login card">
+    <div class="login-wrap"><div class="login card" style="max-width:440px">
       <div class="brand-big">${ic('leaf')}${esc(BRAND)}</div>
-      <h1 style="margin-bottom:4px">Sistema antigo</h1>
-      <p class="muted" style="margin-top:0">Entre com o e-mail e a senha que você usava, só para copiar os dados.</p>
-      <form id="flogin" style="text-align:left">
-        <div class="field"><label class="f">E-mail</label><input class="in" type="email" name="email" autocomplete="username" required></div>
-        <div class="field"><label class="f">Senha</label><input class="in" type="password" name="senha" autocomplete="current-password" required></div>
-        <button class="btn full" type="submit">Entrar e copiar</button>
-      </form>
-      <p class="small muted" id="prog"></p>
-      <p class="small"><a href="#" id="voltar">Voltar</a></p>
+      <h1 style="margin-bottom:4px">Primeira vez?</h1>
+      <p class="muted" style="margin-top:0">Não achei dados do Yume no Drive de <b>${esc(emailGoogle())}</b>.</p>
+      <div class="stack" style="text-align:left;gap:10px">
+        <button class="btn full" id="bCriar">${ic('cloud')}Começar e guardar no meu Drive</button>
+        <p class="small muted" style="margin:-4px 0 6px">Para quem vai criar a equipe. Depois é só convidar a outra pessoa em Configurações.</p>
+        <p class="small"><b>Recebeu um convite?</b> Não toque acima: abra o link que mandaram para você no WhatsApp.</p>
+        <button class="btn ghost full" id="bOutra">Usar outra conta Google</button>
+      </div>
     </div></div>`;
-  document.getElementById('voltar').onclick = (e) => { e.preventDefault(); telaBoasVindas(); };
-  document.getElementById('flogin').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Copiando...';
-    const prog = document.getElementById('prog');
+  document.getElementById('bOutra').onclick = () => { sairDoGoogle(); entrarComGoogle({ volta: '#/', acao: 'conectar-conta', escolherConta: true }); };
+  document.getElementById('bCriar').onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Criando...';
     try {
-      await entrarSistemaAntigo(f.get('email'), f.get('senha'));
-      const r = await migrarDoSistemaAntigo(t => prog.textContent = t);
-      toast(`Pronto! ${r.produtos} produtos e ${r.vendas} vendas no aparelho 🌿`);
+      if (!temDados()) semear();
+      await criarEquipe();
+      await pedirArmazenamentoPersistente();
+      toast('Pronto! Os dados ficam guardados no seu Google Drive 🌿');
       location.hash = '#/config';
       abrirApp();
-    } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'Entrar e copiar'; prog.textContent = ''; }
+    } catch (err) { toast(err.message, true); e.target.disabled = false; e.target.textContent = 'Começar e guardar no meu Drive'; }
   };
 }
-
 // ---------------------------------------------------------------- Convite (link mandado pelo WhatsApp)
 function telaConvite(ids, msg = '') {
   const logado = tokenValido();
@@ -267,7 +256,7 @@ async function abrirApp() {
     app.innerHTML = loading();
     try {
       const achou = await procurarDadosDaConta();
-      if (!achou) return telaBoasVindas(`Não achei dados do Yume no Drive de ${emailGoogle()}. Se você recebeu um convite, abra o link do convite.`);
+      if (!achou) return telaPrimeiraVez();
       await conectarArquivos(achou);
       toast('Dados do Drive carregados 🌿');
       return abrirApp();

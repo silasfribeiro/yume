@@ -10,9 +10,4 @@ window.APP_CONFIG = {
   GOOGLE_CLIENT_ID: "869311169046-ssv4v1sc66mek78ume02emth3q52f2j1.apps.googleusercontent.com",
   GOOGLE_API_KEY: "AIzaSyC9MeoW4D5TR-CyZRPuZc6aytsCm-nFdjE",
   GOOGLE_APP_ID: "869311169046",
-
-  // Sistema antigo (Supabase): usado só para copiar os dados para o novo formato.
-  // Depois que todos tiverem migrado, pode apagar estas duas linhas.
-  SUPABASE_URL: "https://tmbsnpjlhmnfsmbnywrt.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_chFXVXk9xHav74TbMnMsxg_mdSXEiAS",
 };

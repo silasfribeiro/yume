@@ -9,8 +9,8 @@ e no iPhone (Safari › Adicionar à Tela de Início), também sem internet.
 - **Site:** GitHub Pages (este repositório)
 - `localdb.js`: banco no aparelho (mesmas regras do antigo banco: estoque, vendas, eventos)
 - `drive.js`: login Google, sincronização, convites e backup mensal no Drive
-- `migrar.js`: copia os dados do sistema antigo (Supabase) uma única vez
-- `config.js`: nome da marca e chaves públicas do Google (e do Supabase, só para a migração)
+- `backup.js`: restaura um arquivo de backup
+- `config.js`: nome da marca e chaves públicas do Google
 
 **Equipe:** Configurações › Google Drive e equipe › Convidar. A pessoa convidada entra como
 Administrador, com os mesmos dados, usando a própria conta Google.
@@ -21,5 +21,4 @@ Também dá para baixar e restaurar um arquivo em Configurações.
 `https://silasfribeiro.github.io` (redirecionamento `https://silasfribeiro.github.io/yume/`); chave de API restrita ao site;
 Google Drive API e Google Picker API ativadas.
 
-Arquivos do sistema antigo (podem ser apagados depois da migração): `schema.sql`,
-`notificacoes.sql`, `.github/workflows/manter-ativo.yml`.
+**Primeira vez:** entre com Google › “Começar e guardar no meu Drive”. Depois convide a outra pessoa.

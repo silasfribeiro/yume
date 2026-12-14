@@ -1,6 +1,6 @@
 import { sb, S, q, todos, carregarTudo, salvarConfig } from './db.js';
 import { exportarBackup, fotosUsadas, fotoBlob } from './localdb.js';
-import { importarArquivo } from './migrar.js';
+import { importarArquivo } from './backup.js';
 import { googleConfigurado, conectado, configDrive, tokenValido, emailGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync,
   aoMudarStatus, convidar, linkDeConvite, listarEquipe, removerDaEquipe, desconectar } from './drive.js';
 import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $ } from './ui.js';

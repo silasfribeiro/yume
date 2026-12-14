@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir sem internet e instalar na tela de início.
 // Busca sempre a versão mais nova; sem conexão, usa a cópia guardada.
-const CACHE = 'yume-v6';
-const ARQUIVOS = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'db.js', 'localdb.js', 'drive.js', 'migrar.js', 'ui.js',
+const CACHE = 'yume-v7';
+const ARQUIVOS = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'db.js', 'localdb.js', 'drive.js', 'backup.js', 'ui.js',
   'pg-inicio.js', 'pg-produtos.js', 'pg-movimentar.js', 'pg-vendas.js', 'pg-caixa.js', 'pg-box.js', 'pg-eventos.js', 'pg-config.js',
   'relatorio.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {

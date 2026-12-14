@@ -2,6 +2,7 @@ import { sb, S, q, cat, col, loc, prod, est, estTotal, estPorLocal, estoqueBaixo
 import { corBadge, ic, esc, money, num, toast, modal, confirmar, vazio, fotoHTML, parseNum, redimensionar, baixarArquivo, csv, dataHoraBR, qtyHTML, bindQty, $, cabecalho } from './ui.js';
 import { abasProdutos, ligarAbas } from './pg-cadastros.js';
 import { etiquetaDe } from './pg-etiquetas.js';
+import { codigoQR, svgQR } from './qr.js';
 
 const filtro = { busca: '', cat: '', col: '', local: '', inativos: false };
 
@@ -88,6 +89,17 @@ function exportarEstoque() {
   baixarArquivo(`estoque-yume-${new Date().toISOString().slice(0, 10)}.csv`, csv(linhas));
 }
 
+/** Sugere um código único: 3 letras da categoria + número seguinte (ex.: BOT-013). */
+export function sugerirSKU(categoriaId, ignorarId = null) {
+  const c = cat(categoriaId);
+  const pre = (c?.nome || 'Yume').normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
+  const usados = new Set(S.produtos.filter(x => x.id !== ignorarId && x.sku).map(x => String(x.sku).trim().toUpperCase()));
+  let n = 0;
+  for (const k of usados) { const m = k.match(new RegExp('^' + pre + '-(\\d+)$')); if (m) n = Math.max(n, Number(m[1])); }
+  let cod; do { n++; cod = pre + '-' + String(n).padStart(3, '0'); } while (usados.has(cod));
+  return cod;
+}
+
 export function formProduto(p = null, { duplicar = false } = {}) {
   const novo = !p || duplicar;
   const d = p ? { ...p } : { ativo: true, preco: '', custo: '', estoque_minimo: 0 };
@@ -108,7 +120,7 @@ export function formProduto(p = null, { duplicar = false } = {}) {
       </div>
       <div class="grid g2 stack-sm">
         <div class="field"><label class="f">Tamanho / variação</label><input class="in" name="variacao" value="${esc(d.variacao || '')}" placeholder="Ex.: 5x5cm holográfico"></div>
-        <div class="field"><label class="f">Código (SKU)</label><input class="in" name="sku" value="${esc(d.sku || '')}" placeholder="Ex.: BOT-012"></div>
+        <div class="field"><label class="f">Código (vai no QR)</label><input class="in" name="sku" value="${esc(d.sku || '')}" placeholder="${novo ? 'Gerado automaticamente' : 'Ex.: BOT-012'}" autocapitalize="characters"></div>
       </div>
       <div class="grid g3">
         <div class="field"><label class="f">Preço (R$) *</label><input class="in" name="preco" inputmode="decimal" required value="${nf(d.preco)}" placeholder="0,00"></div>
@@ -135,6 +147,12 @@ export function formProduto(p = null, { duplicar = false } = {}) {
         $('#fotoUp', m).prepend(img);
       };
       const sf = $('#semFoto', m); if (sf) sf.onclick = () => { fotoUrl = ''; fotoBlob = null; $('#fotoUp', m).querySelector('img')?.remove(); sf.remove(); };
+      // Código automático: acompanha a categoria enquanto a pessoa não digitar um próprio
+      const inSku = m.querySelector('[name=sku]'), selCat = m.querySelector('[name=categoria_id]');
+      let skuAuto = novo && !inSku.value;
+      if (skuAuto) inSku.value = sugerirSKU(selCat.value);
+      inSku.addEventListener('input', () => { skuAuto = false; });
+      selCat.addEventListener('change', () => { if (skuAuto) inSku.value = sugerirSKU(selCat.value); });
       const selCol = m.querySelector('[name=colecao_id]');
       selCol.onchange = async () => {
         if (selCol.value !== '__nova') return;
@@ -155,12 +173,15 @@ export function formProduto(p = null, { duplicar = false } = {}) {
           const reg = {
             nome: f.get('nome').trim(), categoria_id: f.get('categoria_id') || null,
             colecao_id: (f.get('colecao_id') && f.get('colecao_id') !== '__nova') ? f.get('colecao_id') : null,
-            variacao: f.get('variacao').trim() || null, sku: f.get('sku').trim() || null,
+            variacao: f.get('variacao').trim() || null, sku: f.get('sku').trim() || (novo ? sugerirSKU(f.get('categoria_id')) : null),
             preco: parseNum(f.get('preco')), custo: parseNum(f.get('custo')),
             estoque_minimo: Number(f.get('estoque_minimo')) || 0, observacoes: f.get('observacoes').trim() || null,
             ativo: !!f.get('ativo'), foto_url: fotoUrl || null,
           };
           let id = p?.id;
+          if (reg.sku && S.produtos.some(x => x.id !== (novo ? null : p.id) && x.sku && String(x.sku).trim().toUpperCase() === reg.sku.toUpperCase())) {
+            throw new Error(`O código ${reg.sku} já é de outro produto. Use outro ou apague para gerar um novo.`);
+          }
           if (novo) {
             const [r] = await q(sb.from('produtos').insert(reg).select()); id = r.id;
             const qi = Number(f.get('qtd_inicial')) || 0;
@@ -170,7 +191,7 @@ export function formProduto(p = null, { duplicar = false } = {}) {
             await aplicarCorrecao(p, f);
           }
           await Promise.all([recarregarProdutos(), recarregarEstoque()]);
-          close(); toast('Produto salvo 🌿');
+          close(); toast(novo ? 'Produto salvo, QR code pronto 🌿' : 'Produto salvo 🌿');
           if (novo) location.hash = `#/produto/${id}`; else window.rotear();
         } catch (err) { toast(err.message, true); btn.disabled = false; btn.innerHTML = 'Salvar'; }
       };
@@ -282,6 +303,14 @@ export async function renderDetalhe(el, id, vivo) {
             <a class="btn sec sm" href="#/movimentar">${ic('swap')}Transferir / ajustar</a>
           </div>
         </div>
+        <div class="card qr-card">
+          <div class="qr-img" id="qrImg"></div>
+          <div class="grow" style="min-width:0">
+            <h3>${ic('qr')} QR code</h3>
+            <div class="small muted" style="margin:2px 0 8px">Código <b>${esc(codigoQR(p).startsWith('yume:') ? 'interno' : codigoQR(p))}</b> · use no "Vender com QR"</div>
+            <button class="btn sec sm" id="etq2">${ic('qr')}Imprimir etiqueta</button>
+          </div>
+        </div>
         ${p.observacoes ? `<div class="card"><h3>Observações</h3><p style="margin:6px 0 0;white-space:pre-wrap">${esc(p.observacoes)}</p></div>` : ''}
       </div>
     </div>
@@ -294,6 +323,8 @@ export async function renderDetalhe(el, id, vivo) {
 
   $('#ed', el).onclick = () => formProduto(p);
   $('#etq', el).onclick = () => etiquetaDe(p.id);
+  $('#etq2', el).onclick = () => etiquetaDe(p.id);
+  svgQR(codigoQR(p), 4).then(svg => { const b = $('#qrImg', el); if (b) b.innerHTML = svg; }).catch(() => {});
   $('#dup', el).onclick = () => formProduto(p, { duplicar: true });
   $('#ent', el).onclick = () => entradaRapida(p);
   $('#corr', el).onclick = () => corrigirEstoque(p);

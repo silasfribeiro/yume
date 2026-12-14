@@ -1,3 +1,4 @@
+import { mostrarResumo } from './resumo.js';
 import { sb, S, q, loc, prod, cat, vendasPeriodo, canalNome, pagNome, recarregarEstoque, locaisFixos } from './db.js';
 import { ic, esc, money, num, toast, modal, confirmar, vazio, dataHoraBR, diaISO, baixarArquivo, csv, loading, $ } from './ui.js';
 
@@ -44,7 +45,7 @@ export function escolherLocalVenda() {
 export async function render(el, _, vivo) {
   el.innerHTML = `
     <div class="page-head"><h1>Vendas</h1>
-      <div class="row"><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
+      <div class="row"><a class="btn sec sm" href="#/encomendas">${ic('clipboard')}Encomendas</a><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="zapR">${ic('share')}Resumo</button><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
     <div class="row filtros-linha" style="align-items:flex-end;gap:10px">
       <div id="per"></div>
       <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -117,6 +118,12 @@ export async function render(el, _, vivo) {
   $('#fcanal', el).onchange = e => { estado.canal = e.target.value; carregar(); };
   $('#fpag', el).onchange = e => { estado.pag = e.target.value; carregar(); };
   $('#nova', el).onclick = escolherLocalVenda;
+  $('#zapR', el).onclick = () => {
+    const [a, b] = periodo(estado.per, estado.ini, estado.fim);
+    const fimInc = new Date(b - 1);
+    const quando = a.toDateString() === fimInc.toDateString() ? a.toLocaleDateString('pt-BR') : a.toLocaleDateString('pt-BR') + ' a ' + fimInc.toLocaleDateString('pt-BR');
+    mostrarResumo('Vendas · ' + (periodoNomes[estado.per] || '') + ' (' + quando + ')' + (estado.canal ? ' · ' + canalNome[estado.canal] : ''), vendas);
+  };
   $('#exp', el).onclick = () => {
     const linhas = [['Data', 'Local', 'Canal', 'Pagamento', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Subtotal', 'Custo unit.', 'Desconto da venda', 'Total da venda', 'Origem', 'Registrada por']];
     vendas.forEach(v => v.venda_itens.forEach(i => {

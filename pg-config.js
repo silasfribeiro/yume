@@ -1,5 +1,5 @@
 import { sb, S, q, todos, carregarTudo, salvarConfig } from './db.js';
-import { exportarBackup, fotosUsadas, fotoBlob } from './localdb.js';
+import { exportarBackup, fotosUsadas, fotoBlob, listaLixeira } from './localdb.js';
 import { importarArquivo } from './backup.js';
 import { googleConfigurado, conectado, configDrive, tokenValido, emailGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync,
   aoMudarStatus, convidar, linkDeConvite, listarEquipe, removerDaEquipe, desconectar } from './drive.js';
@@ -17,6 +17,8 @@ export async function render(el) {
         <div class="card"><h3>📱 App para Android</h3>
           <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia. Ele se atualiza sozinho. No iPhone: abra no Safari › Compartilhar › Adicionar à Tela de Início.</p>
           <a class="btn sec" href="android.html">${ic('download')}Baixar o app Android</a></div>
+        <a class="card" href="#/lixeira" style="display:block;text-decoration:none;color:inherit"><div class="row between"><h3>🗑️ Lixeira</h3><span class="small muted">${listaLixeira().length ? listaLixeira().length + ' item(ns) ›' : 'vazia ›'}</span></div>
+          <p class="small" style="margin:6px 0 0">Excluiu algo sem querer? O que vocês apagam fica 30 dias aqui e dá para restaurar.</p></a>
         <div class="card"><h3>📊 Relatório e backup</h3>
           <p class="small" style="margin-top:6px">Planilha do Excel com resumo geral, estoque por local, vendas por produto e por mês, venda direta e online, Box, eventos e todas as vendas.</p>
           <button class="btn" id="rel">${ic('download')}Baixar relatório (Excel)</button>

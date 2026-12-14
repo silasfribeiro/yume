@@ -50,17 +50,21 @@ export async function listaProduzir() {
     .sort((a, b) => String(a.data_inicio || '9999').localeCompare(String(b.data_inicio || '9999')))[0] || null;
   const { media } = proximo ? await mediaPorEvento(proximo.id) : { media: {} };
 
+  const { reservasDeEncomendas } = await import('./pg-encomendas.js');
+  const reservas = await reservasDeEncomendas();
   const linhas = [];
   for (const p of S.produtos.filter(p => p.ativo)) {
-    const total = estTotal(p.id);
+    const reservado = reservas[p.id] || 0;
+    const total = estTotal(p.id) - reservado;
     const porDia = (vend60[p.id] || 0) / 60;
     const dias = porDia > 0 ? total / porDia : Infinity;
     const precisaEvento = proximo && media[p.id] ? Math.ceil(media[p.id] * 1.25) : 0;
     const motivos = [];
+    if (reservado) motivos.push(`${reservado} reservado(s) para encomendas`);
     if (p.estoque_minimo && total <= p.estoque_minimo) motivos.push('abaixo do mínimo');
     if (dias < 30) motivos.push(total <= 0 ? 'esgotado' : `acaba em ~${Math.max(1, Math.round(dias))} dias`);
-    if (precisaEvento > total) motivos.push(`faltam para ${proximo.nome}`);
-    if (!motivos.length) continue;
+    if (precisaEvento && precisaEvento > total) motivos.push(`faltam para ${proximo.nome}`);
+    if (!motivos.length || (motivos.length === 1 && reservado && total >= Math.max(0, p.estoque_minimo || 0) && dias >= 30)) continue;
     const alvo = Math.max((p.estoque_minimo || 0) * 2, Math.ceil(porDia * 45)) + precisaEvento;
     const produzir = Math.max(1, alvo - total);
     linhas.push({ p, total, vend60: vend60[p.id] || 0, motivos, produzir, urgencia: total <= 0 ? 0 : Math.min(dias, total / Math.max(1, p.estoque_minimo || 1) * 30) });

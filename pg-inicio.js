@@ -2,10 +2,13 @@ import { S, prod, estTotal, estoqueBaixo, box, est, vendasPeriodo } from './db.j
 import { ic, esc, money, num, vazio, barrasEmpilhadas, $ } from './ui.js';
 import { escolherLocalVenda } from './pg-vendas.js';
 import { lucroReal } from './pg-despesas.js';
+import { listarEncomendas, totalEncomenda } from './pg-encomendas.js';
+import { diaISO, dataBR } from './ui.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 export async function render(el, _, vivo) {
+  const encAbertas = (await listarEncomendas()).filter(e => ['aberta', 'produzindo', 'pronta'].includes(e.status)).sort((a, b) => String(a.data_entrega || '9999').localeCompare(String(b.data_entrega || '9999')));
   const h = new Date();
   const ini6 = new Date(h.getFullYear(), h.getMonth() - 5, 1);
   const iniMes = new Date(h.getFullYear(), h.getMonth(), 1);
@@ -82,6 +85,8 @@ export async function render(el, _, vivo) {
       : `<p class="muted small">Tudo certo por aqui ✨${S.produtos.length ? '<br>Dica: defina o "estoque mínimo" de cada produto para receber alertas.' : ''}</p>`}
       </div>
     </div>
+    ${encAbertas.length ? `<div class="card" style="margin-top:14px"><div class="row between"><h3>${ic('clipboard')} Encomendas para entregar</h3><a class="btn ghost sm" href="#/encomendas">Ver todas ›</a></div>
+      <div class="list">${encAbertas.slice(0, 5).map(e => { const atras = e.data_entrega && e.data_entrega < diaISO(); return `<a class="li" href="#/encomendas" style="text-decoration:none"><div class="grow"><b>${esc(e.cliente || 'Cliente')}</b><div class="small muted">${(e.itens || []).reduce((s, i) => s + Number(i.quantidade || 0), 0)} item(ns) · ${money(totalEncomenda(e))}</div></div><span class="badge ${atras ? '' : 'manteiga'}" ${atras ? 'style="background:var(--erro);color:#fff"' : ''}>${e.data_entrega ? (atras ? 'atrasada · ' : '') + dataBR(e.data_entrega + 'T12:00') : 'sem data'}</span></a>`; }).join('')}</div></div>` : ''}
     ${!S.produtos.length ? `<div class="card" style="margin-top:14px">${vazio('Comece cadastrando os produtos 🌿', 'leaf', '<a class="btn" href="#/produtos">Ir para Produtos</a>')}</div>` : ''}`;
   $('#nv', el).onclick = escolherLocalVenda;
 }

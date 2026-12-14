@@ -1,4 +1,5 @@
 // Relatório completo em Excel (.xlsx), gerado no próprio aparelho
+import { lucroReal, CATEGORIAS_DESPESA } from './pg-despesas.js';
 import { sb, S, todos, cat, col, loc, prod, est, estTotal, box, custosDoBox, confNum, canalNome, pagNome } from './db.js';
 
 const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
@@ -61,6 +62,7 @@ export async function gerarRelatorio() {
   const canais = ['atelie', 'online', 'box', 'evento', 'outro'];
   const custoMesas = eventos.reduce((s, e) => s + Number(e.custo_mesa || 0), 0);
 
+  const realMes = await lucroReal(iniMes, new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1), vMes);
   const resumo = [
     ['Relatório Yume', ''],
     ['Gerado em', hoje.toLocaleString('pt-BR')],
@@ -77,6 +79,8 @@ export async function gerarRelatorio() {
     ['VENDAS', ''],
     ['Faturamento no mês', r2(somaFat(vMes))],
     ['Lucro bruto no mês', r2(lucro(vMes))],
+    ['Despesas no mês', r2(realMes.despesas)],
+    ['Lucro real no mês (descontando despesas, mesas e Box)', r2(realMes.lucro)],
     ['Unidades vendidas no mês', unid(vMes)],
     ['Faturamento no ano', r2(somaFat(vAno))],
     ['Lucro bruto no ano', r2(lucro(vAno))],
@@ -99,7 +103,7 @@ export async function gerarRelatorio() {
     ['Aluguel mensal configurado', S.locais.filter(l => l.tipo === 'box' && l.ativo !== false).reduce((t, b) => t + custosDoBox(b).aluguel, 0)],
     ['Comissão configurada (%)', S.locais.filter(l => l.tipo === 'box' && l.ativo !== false).map(b => custosDoBox(b).comissao).join(' / ') || 0],
   ];
-  const linhasDinheiro = new Set(['Valor do estoque (preço de venda)', 'Valor do estoque (custo)', 'Faturamento no mês', 'Lucro bruto no mês', 'Faturamento no ano', 'Lucro bruto no ano', 'Faturamento total (desde o início)', 'Lucro bruto total', 'Ticket médio', 'Faturamento em eventos', 'Custo total de mesas', 'Faturamento no Box (total)', 'Faturamento no Box (mês)', 'Aluguel mensal configurado', ...canais.map(c => canalNome[c])]);
+  const linhasDinheiro = new Set(['Valor do estoque (preço de venda)', 'Valor do estoque (custo)', 'Faturamento no mês', 'Lucro bruto no mês', 'Despesas no mês', 'Lucro real no mês (descontando despesas, mesas e Box)', 'Faturamento no ano', 'Lucro bruto no ano', 'Faturamento total (desde o início)', 'Lucro bruto total', 'Ticket médio', 'Faturamento em eventos', 'Custo total de mesas', 'Faturamento no Box (total)', 'Faturamento no Box (mês)', 'Aluguel mensal configurado', ...canais.map(c => canalNome[c])]);
   const wsResumo = aba(XLSX, resumo, { larguras: [40, 22] });
   resumo.forEach((l, R) => { if (linhasDinheiro.has(l[0])) { const c = wsResumo[XLSX.utils.encode_cell({ r: R, c: 1 })]; if (c && c.t === 'n') c.z = BRL; } });
   XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
@@ -182,6 +186,22 @@ export async function gerarRelatorio() {
         r2(fat), r2(custo), r2(e.custo_mesa), r2(fat - custo - Number(e.custo_mesa || 0)), vs.length ? r2(fat / vs.length) : 0, top ? `${prod(top[0])?.nome || ''} (${top[1]})` : ''];
     })];
   XLSX.utils.book_append_sheet(wb, aba(XLSX, evLinhas, { dinheiro: [7, 8, 9, 10, 11] }), 'Eventos');
+
+  // ---------- Lucro real por mês (últimos 12 meses) ----------
+  const lrLinhas = [['Mês', 'Faturamento', 'Custo dos produtos', 'Despesas', 'Mesas de evento', 'Custos do Box', 'Lucro real', 'Margem']];
+  for (let i = 11; i >= 0; i--) {
+    const ini = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1), fim = new Date(hoje.getFullYear(), hoje.getMonth() - i + 1, 1);
+    const r = await lucroReal(ini, fim, vendas.filter(v => { const d = new Date(v.data); return d >= ini && d < fim; }));
+    if (!r.fat && !r.despesas && !r.mesas && !r.custoBox) continue;
+    lrLinhas.push([mesNome(mesChave(ini)), r2(r.fat), r2(r.custoProd), r2(r.despesas), r2(r.mesas), r2(r.custoBox), r2(r.lucro), r.fat ? r.lucro / r.fat : 0]);
+  }
+  XLSX.utils.book_append_sheet(wb, aba(XLSX, lrLinhas, { dinheiro: [1, 2, 3, 4, 5, 6], pct: [7] }), 'Lucro real');
+
+  // ---------- Despesas ----------
+  const despTodas = (await todos(() => sb.from('despesas').select('*'))).map(d => ({ ...d, dia: d.data || (d.criado_em || '').slice(0, 10) })).sort((a, b) => b.dia.localeCompare(a.dia));
+  const dsLinhas = [['Data', 'Descrição', 'Categoria', 'Evento', 'Valor', 'Registrada por'],
+    ...despTodas.map(d => [d.dia ? dataBR(d.dia + 'T12:00') : '', d.descricao || '', CATEGORIAS_DESPESA[d.categoria] || d.categoria || '', eventos.find(e => e.id === d.evento_id)?.nome || '', r2(d.valor), d.criado_por || ''])];
+  XLSX.utils.book_append_sheet(wb, aba(XLSX, dsLinhas, { dinheiro: [4] }), 'Despesas');
 
   // ---------- Todas as vendas (item a item) ----------
   const tvLinhas = [['Data', 'Hora', 'Local', 'Canal', 'Evento', 'Pagamento', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Subtotal', 'Custo unit.', 'Lucro', 'Desconto da venda', 'Total da venda', 'Origem'],

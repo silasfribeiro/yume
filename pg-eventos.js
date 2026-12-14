@@ -1,5 +1,6 @@
+import { mostrarResumo } from './resumo.js';
 import { sb, S, q, prod, cat, est, atelie, localDoEvento, recarregarEstoque, carregarTudo, vendasPeriodo, pagNome } from './db.js';
-import { ic, esc, money, num, toast, modal, confirmar, vazio, dataBR, parseNum, loading, $ } from './ui.js';
+import { ic, esc, money, num, toast, modal, confirmar, vazio, dataBR, diaISO, parseNum, loading, $ } from './ui.js';
 import { abrirTransferencia } from './pg-movimentar.js';
 import { editarDespesa, CATEGORIAS_DESPESA } from './pg-despesas.js';
 import { sugestaoMala } from './planejamento.js';
@@ -31,22 +32,67 @@ function formEvento(ev = null) {
   });
 }
 
+const estadoEv = { aba: 'agenda' };
 export async function renderLista(el, _, vivo) {
   // faturamento por evento
   const vendas = await q(sb.from('vendas').select('evento_id,total').not('evento_id', 'is', null));
   if (!vivo()) return;
   const fat = {}; vendas.forEach(v => fat[v.evento_id] = (fat[v.evento_id] || 0) + Number(v.total));
-  el.innerHTML = `
-    <div class="page-head"><h1>Eventos</h1><button class="btn sm" id="novo">${ic('plus')}Novo evento</button></div>
-    ${S.eventos.length ? `<div class="grid g2 stack-sm">${S.eventos.map(ev => `
-      <a class="card" href="#/evento/${ev.id}" style="text-decoration:none;display:block">
+  const hojeS = diaISO();
+  const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const proximos = S.eventos.filter(e => e.status !== 'fechado' && (!e.data_fim && !e.data_inicio || (e.data_fim || e.data_inicio) >= hojeS || e.status === 'aberto'))
+    .sort((a, b) => String(a.data_inicio || '9999').localeCompare(String(b.data_inicio || '9999')));
+  const anteriores = S.eventos.filter(e => !proximos.includes(e));
+  const falta = e => {
+    if (!e.data_inicio) return 'sem data';
+    const d = Math.round((new Date(e.data_inicio + 'T12:00') - new Date(hojeS + 'T12:00')) / 864e5);
+    if (e.status === 'aberto' || (d <= 0 && (e.data_fim || e.data_inicio) >= hojeS)) return '<b>acontecendo agora</b>';
+    return d === 1 ? '<b>amanhã</b>' : d < 0 ? 'já passou (falta fechar)' : `em <b>${d} dias</b>`;
+  };
+  const unNaMala = e => { const L = localDoEvento(e.id); return L ? S.estoque.filter(x => x.local_id === L.id && x.quantidade > 0).reduce((t, x) => t + x.quantidade, 0) : 0; };
+  const cartao = (ev, agenda) => `
+      <div class="card" style="position:relative">
+        <a href="#/evento/${ev.id}" style="position:absolute;inset:0;z-index:0" aria-label="${esc(ev.nome)}"></a>
         <div class="row between"><h3>${esc(ev.nome)}</h3><span class="badge ${ev.status === 'aberto' ? '' : ev.status === 'fechado' ? 'nevoa' : 'manteiga'}">${statusNome[ev.status]}</span></div>
         <div class="small muted">${ev.data_inicio ? dataBR(ev.data_inicio + 'T12:00') : 'Sem data'}${ev.data_fim && ev.data_fim !== ev.data_inicio ? ' a ' + dataBR(ev.data_fim + 'T12:00') : ''}${ev.lugar ? ' · ' + esc(ev.lugar) : ''}</div>
-        <div class="row between" style="margin-top:10px"><span class="small">Faturamento</span><span class="num">${money(fat[ev.id] || 0)}</span></div>
-      </a>`).join('')}</div>`
+        ${agenda ? `<div class="row between" style="margin-top:10px"><span class="small">${falta(ev)}</span><span class="small">${unNaMala(ev) ? '🎒 ' + unNaMala(ev) + ' un. na mala' : ev.status === 'planejado' ? '<span class="muted">mala ainda não montada</span>' : ''}</span></div>
+          ${ev.data_inicio ? `<button class="btn ghost sm" data-ics="${ev.id}" style="position:relative;z-index:1;margin-top:6px;padding-left:0">${ic('calendar')}Pôr na agenda do celular</button>` : ''}`
+        : `<div class="row between" style="margin-top:10px"><span class="small">Faturamento</span><span class="num">${money(fat[ev.id] || 0)}</span></div>`}
+      </div>`;
+  // agrupa a agenda por mês
+  let mesAtual = '', agendaHTML = '';
+  for (const ev of proximos) {
+    const m = ev.data_inicio ? MES[+ev.data_inicio.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase()) + ' de ' + ev.data_inicio.slice(0, 4) : 'Sem data definida';
+    if (m !== mesAtual) { agendaHTML += (mesAtual ? '</div>' : '') + `<h3 style="margin:18px 0 8px">${m}</h3><div class="grid g2 stack-sm">`; mesAtual = m; }
+    agendaHTML += cartao(ev, true);
+  }
+  if (mesAtual) agendaHTML += '</div>';
+  el.innerHTML = `
+    <div class="page-head"><h1>Eventos</h1><button class="btn sm" id="novo">${ic('plus')}Novo evento</button></div>
+    ${S.eventos.length ? `
+    <div class="tabs" id="abaEv"><button data-v="agenda" class="${estadoEv.aba === 'agenda' ? 'on' : ''}">Agenda (${proximos.length})</button><button data-v="anteriores" class="${estadoEv.aba === 'anteriores' ? 'on' : ''}">Anteriores (${anteriores.length})</button></div>
+    ${estadoEv.aba === 'agenda'
+      ? (proximos.length ? agendaHTML : vazio('Nenhum evento marcado.<br>Cadastre o próximo para montar a mala e acompanhar as vendas.', 'calendar', `<button class="btn" id="novo2">${ic('plus')}Cadastrar evento</button>`))
+      : (anteriores.length ? `<div class="grid g2 stack-sm">${anteriores.sort((a, b) => String(b.data_inicio || '').localeCompare(String(a.data_inicio || ''))).map(ev => cartao(ev, false)).join('')}</div>` : vazio('Nenhum evento anterior ainda.', 'calendar'))}`
       : vazio('Nenhum evento cadastrado ainda.<br>Cadastre o próximo artist alley pra montar a mala e usar o caixa rápido ✨', 'calendar', `<button class="btn" id="novo2">${ic('plus')}Cadastrar evento</button>`)}`;
+  const ab = $('#abaEv', el); if (ab) ab.onclick = e => { const b = e.target.closest('[data-v]'); if (b) { estadoEv.aba = b.dataset.v; window.rotear(); } };
+  el.querySelectorAll('[data-ics]').forEach(b => b.onclick = e => { e.preventDefault(); baixarICS(S.eventos.find(x => x.id === b.dataset.ics)); });
   $('#novo', el).onclick = () => formEvento();
   const n2 = $('#novo2', el); if (n2) n2.onclick = () => formEvento();
+}
+
+/** Arquivo de calendário (.ics): abre direto na agenda do celular/computador. */
+function baixarICS(ev) {
+  const d = x => x.replace(/-/g, '');
+  const fimD = new Date((ev.data_fim || ev.data_inicio) + 'T12:00'); fimD.setDate(fimD.getDate() + 1);
+  const limpa = t => String(t || '').replace(/[\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Yume//PT-BR', 'BEGIN:VEVENT', `UID:${ev.id}@yume`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    `DTSTART;VALUE=DATE:${d(ev.data_inicio)}`, `DTEND;VALUE=DATE:${diaISO(fimD).replace(/-/g, '')}`, `SUMMARY:${limpa(ev.nome)}`, ev.lugar ? `LOCATION:${limpa(ev.lugar)}` : null,
+    'BEGIN:VALARM', 'TRIGGER:-P2D', 'ACTION:DISPLAY', `DESCRIPTION:${limpa(ev.nome)} em 2 dias: montar a mala`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = (ev.nome || 'evento').replace(/[^\w\- ]+/g, '').trim() + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 export async function renderDetalhe(el, id, vivo) {
@@ -85,7 +131,7 @@ export async function renderDetalhe(el, id, vivo) {
 
   el.innerHTML = `
     <div class="page-head"><a class="btn ghost sm" href="#/eventos">${ic('back')}Eventos</a>
-      <button class="btn ghost sm" id="ed">${ic('edit')}Editar</button></div>
+      <div class="row"><button class="btn ghost sm" id="zapR">${ic('share')}Resumo</button><button class="btn ghost sm" id="ed">${ic('edit')}Editar</button></div></div>
     <div class="row between"><div><h1>${esc(ev.nome)}</h1><div class="muted small">${ev.data_inicio ? dataBR(ev.data_inicio + 'T12:00') : ''}${ev.lugar ? ' · ' + esc(ev.lugar) : ''}</div></div>
       <span class="badge ${ev.status === 'aberto' ? '' : ev.status === 'fechado' ? 'nevoa' : 'manteiga'}">${statusNome[ev.status]}</span></div>
 
@@ -123,6 +169,8 @@ export async function renderDetalhe(el, id, vivo) {
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost sm" id="del" style="color:var(--erro)">${ic('trash')}Excluir evento</button></div>`;
 
   $('#ed', el).onclick = () => formEvento(ev);
+  $('#zapR', el).onclick = () => mostrarResumo(ev.nome + (ev.data_inicio ? ' · ' + dataBR(ev.data_inicio + 'T12:00') : ''), vendas, [
+    'Mesa + despesas: ' + money(Number(ev.custo_mesa || 0) + totDesp), '✅ Lucro do evento: *' + money(lucro) + '*', unMala ? '🎒 Ainda na mala: ' + unMala + ' un.' : null]);
   $('#addDesp', el).onclick = () => editarDespesa(null, () => window.rotear(), ev.id);
   el.querySelectorAll('[data-desp]').forEach(li => li.onclick = () => editarDespesa(despEv.find(d => d.id === li.dataset.desp), () => window.rotear()));
   const mb = $('#mala', el); if (mb) mb.onclick = async () => {

@@ -9,7 +9,7 @@
 // juntar os dados de dois aparelhos sem perder nada (ver merge()).
 
 const DB_NAME = 'yume';
-const TABELAS = ['categorias', 'colecoes', 'eventos', 'locais', 'produtos', 'vendas', 'venda_itens', 'movimentacoes', 'contagens', 'configuracoes', 'despesas', 'combos'];
+const TABELAS = ['categorias', 'colecoes', 'eventos', 'locais', 'produtos', 'vendas', 'venda_itens', 'movimentacoes', 'contagens', 'configuracoes', 'despesas', 'combos', 'lixeira', 'encomendas'];
 // Sobe quando o formato dos dados muda. Um aparelho com app mais antigo não envia nada
 // para o Drive se os dados de lá forem de uma versão mais nova (evita perder informação).
 export const VERSAO_DADOS = 2;
@@ -26,6 +26,7 @@ const PADROES = {
   contagens: { itens_vendidos: 0, total: 0 },
   despesas: { valor: 0, categoria: 'material' },
   combos: { ativo: true, quantidade: 2, preco: 0, categoria_ids: [] },
+  encomendas: { status: 'aberta', itens: [], sinal: 0 },
 };
 
 // Quem está usando o app (primeiro nome da conta Google), gravado em cada registro.
@@ -101,6 +102,7 @@ export async function abrir() {
     for (const n of TABELAS) s.t[n] = s.t[n] || {};
     s.del = s.del || {};
     estado = s;
+    limparLixeiraAntiga();
   }
   await carregarFotos();
   return temDados();
@@ -133,18 +135,58 @@ function mudou() {
 // ---------------------------------------------------------------- Linhas
 const vivas = (t) => Object.values(estado.t[t]);
 
+// Durante uma exclusão, guarda como cada linha estava antes (para a lixeira poder desfazer).
+let lote = null;
+function anotar(t, id) {
+  if (!lote || t === 'lixeira') return;
+  const k = t + '|' + id;
+  if (!(k in lote)) lote[k] = { t, id, antes: estado.t[t][id] ? copia(estado.t[t][id]) : null };
+}
 function gravar(t, row) {
+  anotar(t, row[CHAVE[t] || 'id']);
   row._m = agora();
   const id = row[CHAVE[t] || 'id'];
   estado.t[t][id] = row;
   if (estado.del[t]) delete estado.del[t][id];
 }
 function apagar(t, id) {
+  anotar(t, id);
   delete estado.t[t][id];
   (estado.del[t] = estado.del[t] || {})[id] = agora();
 }
 
 class ErroBanco extends Error {}
+
+function nomeDaVenda(r) {
+  if (r.total == null) return '';
+  return 'Venda de ' + Number(r.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' em ' + new Date(r.data || r.criado_em).toLocaleDateString('pt-BR');
+}
+
+/** Desfaz uma exclusão guardada na lixeira. Só volta o que ninguém mexeu depois. */
+export function restaurarDaLixeira(id) {
+  const item = estado.t.lixeira[id];
+  if (!item) throw new ErroBanco('Esse item não está mais na lixeira.');
+  const u = UNICOS[item.tabela];
+  const principal = item.linhas.find(x => x.t === item.tabela && x.antes && !estado.t[x.t][x.id]);
+  if (u && principal && vivas(item.tabela).some(r => String(r[u]).toLowerCase() === String(principal.antes[u]).toLowerCase())) {
+    throw new ErroBanco(`Já existe outro com o nome "${principal.antes[u]}". Renomeie ou exclua esse antes de restaurar.`);
+  }
+  for (const x of item.linhas) {
+    if (!x.antes) continue;
+    const atual = estado.t[x.t]?.[x.id];
+    if (!atual) gravar(x.t, copia(x.antes));                       // foi apagado: volta
+    else if ((atual._m ?? null) === x.depois) gravar(x.t, copia(x.antes)); // foi só ajustado e ninguém mexeu depois: volta como era
+  }
+  apagar('lixeira', id);
+  mudou();
+}
+/** Tira da lixeira o que foi excluído há mais de 30 dias. */
+export function limparLixeiraAntiga() {
+  const limite = Date.now() - 30 * 864e5;
+  let n = 0;
+  for (const it of vivas('lixeira')) if (new Date(it.excluido_em).getTime() < limite) { apagar('lixeira', it.id); n++; }
+  if (n) mudou();
+}
 
 function inserirLinha(t, dados) {
   const row = { ...(PADROES[t] || {}), ...copia(dados) };
@@ -286,7 +328,14 @@ class Consulta {
       return { data: this.retornar ? copia(feitos) : null, error: null };
     }
     if (this.op === 'delete') {
-      for (const r of this.linhas()) excluirLinha(t, r);
+      for (const r of this.linhas()) {
+        if (t === 'lixeira') { excluirLinha(t, r); continue; }
+        lote = {};
+        try { excluirLinha(t, r); } catch (e) { lote = null; throw e; }
+        const linhas = Object.values(lote).map(x => ({ ...x, depois: estado.t[x.t][x.id]?._m ?? null }));
+        lote = null;
+        inserirLinha('lixeira', { tabela: t, nome: r.nome || r.descricao || (r.cliente ? 'Encomenda de ' + r.cliente : '') || nomeDaVenda(r) || '', excluido_em: new Date().toISOString(), linhas });
+      }
       mudou();
       return { data: null, error: null };
     }
@@ -446,10 +495,12 @@ export async function fotoBlob(id) { return idbGet('fotos', id); }
 export async function idsDeFotos() { return idbKeys('fotos'); }
 /** Fotos que algum produto usa (as outras não precisam ir para o Drive). */
 export function fotosUsadas() {
-  return new Set(vivas('produtos').map(p => p.foto_url).filter(f => f && f.startsWith('foto:')).map(f => f.slice(5)));
+  const daLixeira = vivas('lixeira').flatMap(it => it.linhas || []).filter(x => x.t === 'produtos' && x.antes).map(x => x.antes.foto_url);
+  return new Set([...vivas('produtos').map(p => p.foto_url), ...daLixeira].filter(f => f && f.startsWith('foto:')).map(f => f.slice(5)));
 }
 
 // ---------------------------------------------------------------- Exportar, substituir e juntar
+export const listaLixeira = () => copia(vivas('lixeira'));
 export function exportar() { return copia(estado); }
 
 /** Backup legível (mesmo formato do backup antigo, sem os campos internos). */

@@ -1,6 +1,6 @@
 import { mostrarResumo } from './resumo.js';
 import { sb, S, q, prod, cat, est, atelie, localDoEvento, recarregarEstoque, carregarTudo, vendasPeriodo, pagNome } from './db.js';
-import { ic, esc, money, num, toast, modal, confirmar, vazio, dataBR, diaISO, parseNum, loading, $ } from './ui.js';
+import { ic, esc, money, num, toast, modal, confirmar, vazio, dataBR, diaISO, parseNum, loading, $, cabecalho } from './ui.js';
 import { abrirTransferencia } from './pg-movimentar.js';
 import { editarDespesa, CATEGORIAS_DESPESA } from './pg-despesas.js';
 import { sugestaoMala } from './planejamento.js';
@@ -68,9 +68,9 @@ export async function renderLista(el, _, vivo) {
   }
   if (mesAtual) agendaHTML += '</div>';
   el.innerHTML = `
-    <div class="page-head"><h1>Eventos</h1><button class="btn sm" id="novo">${ic('plus')}Novo evento</button></div>
+    ${cabecalho({ titulo: 'Eventos', principal: { id: 'novo', icone: 'plus', texto: 'Novo evento' } })}
     ${S.eventos.length ? `
-    <div class="tabs" id="abaEv"><button data-v="agenda" class="${estadoEv.aba === 'agenda' ? 'on' : ''}">Agenda (${proximos.length})</button><button data-v="anteriores" class="${estadoEv.aba === 'anteriores' ? 'on' : ''}">Anteriores (${anteriores.length})</button></div>
+    <div class="seg" id="abaEv"><button data-v="agenda" class="${estadoEv.aba === 'agenda' ? 'on' : ''}">Agenda (${proximos.length})</button><button data-v="anteriores" class="${estadoEv.aba === 'anteriores' ? 'on' : ''}">Anteriores (${anteriores.length})</button></div>
     ${estadoEv.aba === 'agenda'
       ? (proximos.length ? agendaHTML : vazio('Nenhum evento marcado.<br>Cadastre o próximo para montar a mala e acompanhar as vendas.', 'calendar', `<button class="btn" id="novo2">${ic('plus')}Cadastrar evento</button>`))
       : (anteriores.length ? `<div class="grid g2 stack-sm">${anteriores.sort((a, b) => String(b.data_inicio || '').localeCompare(String(a.data_inicio || ''))).map(ev => cartao(ev, false)).join('')}</div>` : vazio('Nenhum evento anterior ainda.', 'calendar'))}`
@@ -130,17 +130,18 @@ export async function renderDetalhe(el, id, vivo) {
   }
 
   el.innerHTML = `
-    <div class="page-head"><a class="btn ghost sm" href="#/eventos">${ic('back')}Eventos</a>
-      <div class="row"><button class="btn ghost sm" id="zapR">${ic('share')}Resumo</button><button class="btn ghost sm" id="ed">${ic('edit')}Editar</button></div></div>
-    <div class="row between"><div><h1>${esc(ev.nome)}</h1><div class="muted small">${ev.data_inicio ? dataBR(ev.data_inicio + 'T12:00') : ''}${ev.lugar ? ' · ' + esc(ev.lugar) : ''}</div></div>
-      <span class="badge ${ev.status === 'aberto' ? '' : ev.status === 'fechado' ? 'nevoa' : 'manteiga'}">${statusNome[ev.status]}</span></div>
+    ${cabecalho({ voltar: { href: '#/eventos', texto: 'Eventos' }, titulo: esc(ev.nome),
+      selo: `<span class="badge ${ev.status === 'aberto' ? '' : ev.status === 'fechado' ? 'nevoa' : 'manteiga'}">${statusNome[ev.status]}</span>`,
+      sub: (ev.data_inicio ? dataBR(ev.data_inicio + 'T12:00') : '') + (ev.lugar ? ' · ' + esc(ev.lugar) : ''),
+      principal: { id: 'ed', icone: 'edit', texto: 'Editar' }, mais: [{ id: 'zapR', icone: 'share', texto: 'Resumo' }] })}
 
     ${ev.status !== 'fechado' ? `
     <div class="card" style="margin-top:14px">
       <div class="row" style="gap:8px;margin-bottom:6px"><span class="badge ${ev.status === 'planejado' ? 'oliva' : 'nevoa'}">1. Antes</span><span class="badge ${ev.status === 'aberto' ? 'oliva' : 'nevoa'}">2. Durante</span><span class="badge nevoa">3. Depois</span></div>
-      <div class="grid g3">
+      <div class="grid g4">
         <button class="btn sec" id="mala">${ic('package')}Montar a mala</button>
-        <div class="row" style="gap:8px;flex-wrap:nowrap"><a class="btn grow" href="#/caixa/${L?.id}">${ic('cart')}Abrir caixa rápido</a><button class="btn sec" id="qrEv" title="Vender com QR" style="flex:none">${ic('qr')}</button></div>
+        <a class="btn" id="caixaEv" href="#/caixa/${L?.id}">${ic('cart')}Caixa rápido</a>
+        <button class="btn" id="qrEv">${ic('qr')}Vender com QR</button>
         <button class="btn sec" id="fechar">${ic('check')}Fechar evento</button>
       </div>
       <p class="small muted" style="margin:10px 0 0">Na mala: <b>${num(unMala)}</b> unidade(s) de ${mala.length} produto(s).</p>
@@ -169,7 +170,7 @@ export async function renderDetalhe(el, id, vivo) {
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost sm" id="del" style="color:var(--erro)">${ic('trash')}Excluir evento</button></div>`;
 
   $('#ed', el).onclick = () => formEvento(ev);
-  const qe = $('#qrEv', el); if (qe && L) qe.onclick = async () => (await import('./pg-caixa.js')).venderComQR(L.id);
+  const qe = $('#qrEv', el); if (qe && L) qe.onclick = async () => { if (ev.status === 'planejado') { await q(sb.from('eventos').update({ status: 'aberto' }).eq('id', ev.id)); ev.status = 'aberto'; } (await import('./pg-caixa.js')).venderComQR(L.id); };
   $('#zapR', el).onclick = () => mostrarResumo(ev.nome + (ev.data_inicio ? ' · ' + dataBR(ev.data_inicio + 'T12:00') : ''), vendas, [
     'Mesa + despesas: ' + money(Number(ev.custo_mesa || 0) + totDesp), '✅ Lucro do evento: *' + money(lucro) + '*', unMala ? '🎒 Ainda na mala: ' + unMala + ' un.' : null]);
   $('#addDesp', el).onclick = () => editarDespesa(null, () => window.rotear(), ev.id);

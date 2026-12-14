@@ -3,23 +3,23 @@ import { exportarBackup, fotosUsadas, fotoBlob, listaLixeira } from './localdb.j
 import { importarArquivo } from './backup.js';
 import { googleConfigurado, conectado, configDrive, tokenValido, emailGoogle, entrarComGoogle, sairDoGoogle, sincronizar, statusSync,
   aoMudarStatus, convidar, linkDeConvite, listarEquipe, removerDaEquipe, desconectar } from './drive.js';
-import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $ } from './ui.js';
+import { corBadge, ic, esc, toast, modal, confirmar, baixarArquivo, $, cabecalho } from './ui.js';
 
 export async function render(el) {
   el.innerHTML = `
-    <div class="page-head"><h1>Configurações</h1></div>
+    ${cabecalho({ titulo: 'Configurações' })}
     <p class="small muted" style="margin-top:0">Categorias, coleções, combos e locais de estoque agora ficam em <a href="#/produtos/categorias">Produtos</a>.</p>
     <div class="grid g2 stack-sm" style="align-items:start">
       <div class="stack">
         <div class="card" id="nuvem"></div>
       </div>
       <div class="stack">
-        <div class="card"><h3>📱 App para Android</h3>
+        <div class="card"><h3>${ic('download')} App para Android e iPhone</h3>
           <p class="small" style="margin-top:6px">Instale o Yume no celular como app, em tela cheia. Ele se atualiza sozinho. No iPhone: abra no Safari › Compartilhar › Adicionar à Tela de Início.</p>
           <a class="btn sec" href="android.html">${ic('download')}Baixar o app Android</a></div>
-        <a class="card" href="#/lixeira" style="display:block;text-decoration:none;color:inherit"><div class="row between"><h3>🗑️ Lixeira</h3><span class="small muted">${listaLixeira().length ? listaLixeira().length + ' item(ns) ›' : 'vazia ›'}</span></div>
+        <a class="card" href="#/lixeira" style="display:block;text-decoration:none;color:inherit"><div class="row between"><h3>${ic('trash')} Lixeira</h3><span class="small muted">${listaLixeira().length ? listaLixeira().length + ' item(ns) ›' : 'vazia ›'}</span></div>
           <p class="small" style="margin:6px 0 0">Excluiu algo sem querer? O que vocês apagam fica 30 dias aqui e dá para restaurar.</p></a>
-        <div class="card"><h3>📊 Relatório e backup</h3>
+        <div class="card"><h3>${ic('backup')} Relatório e backup</h3>
           <p class="small" style="margin-top:6px">Planilha do Excel com resumo geral, estoque por local, vendas por produto e por mês, venda direta e online, Box, eventos e todas as vendas.</p>
           <button class="btn" id="rel">${ic('download')}Baixar relatório (Excel)</button>
           <p class="small muted" style="margin:14px 0 6px">Backup em arquivo: guarda tudo, com as fotos, num arquivo que serve para restaurar o app. Com o Google Drive ligado, o Yume já guarda uma cópia por mês sozinho.</p>
@@ -64,11 +64,11 @@ export async function render(el) {
 async function desenharNuvem(card) {
   if (!card) return;
   if (!googleConfigurado()) {
-    card.innerHTML = `<h3>☁️ Google Drive e equipe</h3><p class="small">O login com Google ainda não foi configurado. Enquanto isso, os dados ficam só neste aparelho: baixe o backup de vez em quando.</p>`;
+    card.innerHTML = `<h3>${ic('cloud')} Google Drive e equipe</h3><p class="small">O login com Google ainda não foi configurado. Enquanto isso, os dados ficam só neste aparelho: baixe o backup de vez em quando.</p>`;
     return;
   }
   if (!conectado()) {
-    card.innerHTML = `<h3>☁️ Google Drive e equipe</h3>
+    card.innerHTML = `<h3>${ic('cloud')} Google Drive e equipe</h3>
       <p class="small" style="margin-top:6px">Guarde os dados na sua conta Google: ficam seguros se o celular sumir, e você pode convidar outra pessoa para usar os mesmos dados.</p>
       <button class="btn" id="ligar">${ic('cloud')}Guardar no meu Google Drive</button>
       <p class="small muted" style="margin-bottom:0">O Yume só enxerga os arquivos que ele mesmo cria no seu Drive.</p>`;
@@ -79,7 +79,7 @@ async function desenharNuvem(card) {
   const st = statusSync();
   const quando = c.ultimaSync ? new Date(c.ultimaSync).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ainda não';
   const estado = { ok: `Sincronizado (${quando})`, sincronizando: 'Sincronizando…', entrar: 'Precisa entrar de novo para sincronizar', offline: 'Sem internet: salvo no aparelho', erro: `Erro: ${st.msg}` }[st.fase] || '';
-  card.innerHTML = `<h3>☁️ Google Drive e equipe</h3>
+  card.innerHTML = `<h3>${ic('cloud')} Google Drive e equipe</h3>
     <div class="list" style="margin-top:6px">
       <div class="li"><div class="grow"><b>${esc(emailGoogle() || c.email || '')}</b><div class="small muted">${esc(estado)}</div></div>
         <button class="btn sec sm" id="sync">${ic('sync')}${tokenValido() ? 'Sincronizar' : 'Entrar'}</button></div>

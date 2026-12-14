@@ -253,3 +253,26 @@ header.top .brand .icon{color:var(--folha)}
   .etq-nome{font-size:7pt;font-weight:700;line-height:1.15;margin-top:1mm;max-height:2.4em;overflow:hidden}
   .etq-preco{font-size:9pt;font-weight:800}
 }
+
+/* ---------- Padrão de cabeçalho, abas e seletores ---------- */
+.page-head{align-items:flex-end}
+.ph-titulo{min-width:0;flex:1 1 140px}
+.ph-titulo h1{line-height:1.2}
+.ph-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.voltar{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:4px 0;margin:0 0 4px;font-weight:700;font-size:.88rem;color:var(--oliva);opacity:.75;text-decoration:none;cursor:pointer}
+.voltar:hover{opacity:1}
+.voltar .icon{width:18px;height:18px}
+.mais{position:relative}
+.mais-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-width:calc(100vw - 32px);background:var(--creme);border:1px solid var(--borda-forte);border-radius:14px;box-shadow:0 10px 30px #3F453126;padding:6px}
+.mais-item{display:flex;align-items:center;gap:10px;width:100%;white-space:nowrap;padding:10px 12px;border:0;background:none;border-radius:10px;font-weight:700;font-size:.92rem;text-align:left;text-decoration:none;color:var(--oliva);cursor:pointer;min-height:42px}
+.mais-item:hover,.mais-item:focus-visible{background:var(--nevoa);outline:none}
+/* Seletor compacto para trocar a visão dentro da mesma tela (não é menu de seções). */
+.seg{display:inline-flex;gap:4px;background:var(--nevoa);padding:3px;border-radius:999px;margin-bottom:14px;max-width:100%;overflow-x:auto;border:1px solid var(--borda)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font-weight:700;font-size:.88rem;cursor:pointer;white-space:nowrap;color:var(--oliva)}
+.seg button.on{background:var(--creme);box-shadow:0 1px 4px #3F45312a}
+.btn:focus-visible,.tabs button:focus-visible,.seg button:focus-visible,.chip:focus-visible{outline:2px solid var(--oliva);outline-offset:2px}
+@media(max-width:520px){.ph-acoes .btn.sm{padding:6px 12px}}
+h3 .icon{vertical-align:-4px;margin-right:2px}
+@media(max-width:520px){[data-mais] span{display:none}[data-mais]{padding:6px 10px}}
+nav.bottom a.so-desktop{display:none}
+@media(min-width:900px){nav.bottom a.so-desktop{display:flex}}

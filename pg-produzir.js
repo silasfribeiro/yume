@@ -1,16 +1,15 @@
 // Tela "O que produzir": produtos para repor antes que acabem.
 import { cat } from './db.js';
-import { ic, esc, num, vazio, loading, corBadge, toast, $ } from './ui.js';
+import { ic, esc, num, vazio, loading, corBadge, toast, $, cabecalho } from './ui.js';
 import { listaProduzir } from './planejamento.js';
 
 export async function render(el, _, vivo) {
-  el.innerHTML = `<div class="page-head"><div><a class="btn ghost sm" href="#/produtos">${ic('back')}Produtos</a><h1>O que produzir</h1></div></div>${loading()}`;
+  el.innerHTML = `${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: 'O que produzir' })}${loading()}`;
   const { linhas, proximo } = await listaProduzir();
   if (!vivo()) return;
   const texto = () => `Yume · repor\n` + linhas.map(l => `• ${l.p.nome}${l.p.variacao ? ` (${l.p.variacao})` : ''}: ${l.produzir} un. (tem ${l.total})`).join('\n');
   el.innerHTML = `
-    <div class="page-head"><div><a class="btn ghost sm" href="#/produtos">${ic('back')}Produtos</a><h1>O que produzir</h1></div>
-      ${linhas.length ? `<div class="row"><button class="btn sec sm" id="copiar">${ic('copy')}Copiar lista</button><a class="btn sm" target="_blank" rel="noopener" id="wpp">Mandar no WhatsApp</a></div>` : ''}</div>
+    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: 'O que produzir', ...(linhas.length ? { principal: { id: 'wpp', href: '#', icone: 'share', texto: 'Mandar no WhatsApp', attrs: 'target="_blank" rel="noopener"' }, mais: [{ id: 'copiar', icone: 'copy', texto: 'Copiar lista' }] } : {}) })}
     <p class="muted small" style="margin-top:0">Produtos abaixo do mínimo, que acabam em menos de 30 dias no ritmo dos últimos 60 dias${proximo ? `, ou que não dão para <b>${esc(proximo.nome)}</b>` : ''}. A quantidade sugerida cobre ~45 dias${proximo ? ' e o próximo evento' : ''}.</p>
     <div class="card">${linhas.length ? `<div class="list">${linhas.map(l => {
       const c = cat(l.p.categoria_id);

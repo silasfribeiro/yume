@@ -1,6 +1,6 @@
 // Abas de cadastro dentro de Produtos: Categorias, Coleções, Combos e Locais de estoque.
 import { sb, S, q, carregarTudo, estTotal, prod } from './db.js';
-import { corBadge, ic, esc, money, num, toast, modal, confirmar, $ } from './ui.js';
+import { corBadge, ic, esc, money, num, toast, modal, confirmar, $, cabecalho } from './ui.js';
 import { cartaoCombos, ligarCombos } from './pg-combos.js';
 
 const ABAS = [['', 'Produtos'], ['categorias', 'Categorias'], ['colecoes', 'Coleções'], ['combos', 'Combos'], ['locais', 'Locais']];
@@ -69,7 +69,7 @@ async function excluir(t, item) {
 
 function pagina(el, aba, titulo, botao, corpo) {
   el.innerHTML = `
-    <div class="page-head"><h1>Produtos</h1><div class="row">${botao}</div></div>
+    ${cabecalho({ titulo: 'Produtos', ...botao })}
     ${abasProdutos(aba)}
     <div class="card" style="max-width:760px">${titulo ? `<h3>${titulo}</h3>` : ''}${corpo}</div>`;
   ligarAbas(el);
@@ -82,7 +82,7 @@ function ligarLista(el, tabela, lista, campos) {
 }
 
 export function renderCategorias(el) {
-  pagina(el, 'categorias', '', `<button class="btn sm" data-novo>${ic('plus')}Nova categoria</button>`,
+  pagina(el, 'categorias', '', { principal: { icone: 'plus', texto: 'Nova categoria', attrs: 'data-novo' } },
     `<p class="small muted" style="margin-top:0">O tipo do produto: boton, adesivo, print… A cor aparece na etiqueta.</p>
     <div class="list">${S.categorias.map(c => `<div class="li"><span class="badge" style="${corBadge(c.cor)}">${esc(c.nome)}</span><span class="grow small muted">${usados('categoria_id', c.id)} produto(s)</span>
       <button class="btn ghost icon-only" data-ed="${c.id}">${ic('edit')}</button><button class="btn ghost icon-only" data-del="${c.id}">${ic('trash')}</button></div>`).join('')}</div>`);
@@ -90,7 +90,7 @@ export function renderCategorias(el) {
 }
 
 export function renderColecoes(el) {
-  pagina(el, 'colecoes', '', `<button class="btn sm" data-novo>${ic('plus')}Nova coleção</button>`,
+  pagina(el, 'colecoes', '', { principal: { icone: 'plus', texto: 'Nova coleção', attrs: 'data-novo' } },
     `<p class="small muted" style="margin-top:0">Agrupa produtos de um mesmo tema ou lançamento: “Poções & Feitiços”, “Outono”…</p>
     ${S.colecoes.length ? `<div class="list">${S.colecoes.map(c => `<div class="li"><div class="grow"><b>${esc(c.nome)}</b><div class="small muted">${usados('colecao_id', c.id)} produto(s)${c.descricao ? ' · ' + esc(c.descricao) : ''}</div></div>
       <button class="btn ghost icon-only" data-ed="${c.id}">${ic('edit')}</button><button class="btn ghost icon-only" data-del="${c.id}">${ic('trash')}</button></div>`).join('')}</div>` : '<p class="muted">Nenhuma coleção ainda.</p>'}`);
@@ -98,7 +98,7 @@ export function renderColecoes(el) {
 }
 
 export function renderCombos(el) {
-  el.innerHTML = `<div class="page-head"><h1>Produtos</h1></div>${abasProdutos('combos')}<div style="max-width:760px">${cartaoCombos()}</div>`;
+  el.innerHTML = `${cabecalho({ titulo: 'Produtos', principal: { id: 'addCombo', icone: 'plus', texto: 'Novo combo' } })}${abasProdutos('combos')}<div style="max-width:760px">${cartaoCombos().replace(/<button class="btn sm" id="addCombo">[\s\S]*?<\/button>/, '')}</div>`;
   ligarAbas(el);
   ligarCombos(el);
 }
@@ -112,7 +112,7 @@ export function renderLocais(el) {
     return { un, venda, custo };
   };
   const eventosComMala = S.locais.filter(l => l.tipo === 'evento' && l.ativo !== false && resumo(l.id).un > 0);
-  pagina(el, 'locais', '', `<a class="btn sec sm" href="#/movimentar">${ic('swap')}Movimentar</a><button class="btn sm" data-novo>${ic('plus')}Novo local</button>`,
+  pagina(el, 'locais', '', { principal: { icone: 'plus', texto: 'Novo local', attrs: 'data-novo' }, mais: [{ href: '#/movimentar', icone: 'swap', texto: 'Entrada / transferência' }] },
     `<p class="small muted" style="margin-top:0">Onde os produtos ficam guardados. O estoque de cada evento aparece aqui enquanto a mala não volta.</p>
     <div class="list">${[...locais, ...eventosComMala].map(l => { const r = resumo(l.id); return `<div class="li"><div class="grow"><b>${esc(l.nome)}</b>${l.ativo === false ? ' <span class="badge nevoa">inativo</span>' : ''}
       <div class="small muted">${l.tipo === 'evento' ? 'Mala do evento' : tipoNome[l.tipo]} · ${num(r.un)} un. · ${money(r.venda)} em preço de venda · ${money(r.custo)} de custo</div></div>

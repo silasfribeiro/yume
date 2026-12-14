@@ -1,5 +1,5 @@
 import { sb, S, q, cat, loc, est, locaisFixos, atelie, box, recarregarEstoque } from './db.js';
-import { ic, esc, money, num, toast, vazio, fotoHTML, qtyHTML, bindQty, $ } from './ui.js';
+import { ic, esc, money, num, toast, vazio, fotoHTML, qtyHTML, bindQty, $, cabecalho } from './ui.js';
 
 // Permite abrir a tela já preenchida (ex.: "Repor no Box")
 let preset = null;
@@ -22,8 +22,8 @@ export async function render(el) {
   const opt = (sel) => locs.map(l => `<option value="${l.id}" ${sel === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('');
 
   el.innerHTML = `
-    <div class="page-head"><div><button class="btn ghost sm" id="voltar">${ic('back')}Voltar</button><h1>Movimentar estoque</h1></div></div>
-    <div class="tabs" id="tabs">
+    ${cabecalho({ voltar: { id: 'voltar' }, titulo: 'Movimentar estoque' })}
+    <div class="seg" id="tabs">
       <button data-a="entrada">Entrada</button>
       <button data-a="transferencia">Transferir</button>
       <button data-a="ajuste">Corrigir</button>

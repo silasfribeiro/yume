@@ -1,5 +1,5 @@
 import { S, prod, estTotal, estoqueBaixo, box, est, vendasPeriodo } from './db.js';
-import { ic, esc, money, num, vazio, barrasEmpilhadas, $ } from './ui.js';
+import { ic, esc, money, num, vazio, barrasEmpilhadas, $, cabecalho } from './ui.js';
 import { escolherLocalVenda, venderComQRAqui } from './pg-vendas.js';
 import { lucroReal } from './pg-despesas.js';
 import { listarEncomendas, totalEncomenda } from './pg-encomendas.js';
@@ -51,7 +51,7 @@ export async function render(el, _, vivo) {
 
   const saud = h.getHours() < 12 ? 'Bom dia' : h.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
   el.innerHTML = `
-    <div class="page-head"><div><h1>${saud}! 🌿</h1><div class="muted small">Resumo de ${MESES[h.getMonth()]}/${h.getFullYear()}</div></div></div>
+    ${cabecalho({ titulo: saud + '!', sub: `Resumo de ${MESES[h.getMonth()]}/${h.getFullYear()}` })}
     <div class="grid g4" style="margin-bottom:14px">
       <button class="btn sec" id="qrV">${ic('qr')}Vender com QR</button>
       <button class="btn" id="nv">${ic('cart')}Nova venda</button>

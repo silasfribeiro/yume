@@ -11,7 +11,7 @@ const resumo = (c) => {
 
 export function cartaoCombos() {
   const cs = S.combos || [];
-  return `<div class="card" id="combos"><div class="row between"><h3>🏷️ Combos e promoções</h3><button class="btn sm" id="addCombo">${ic('plus')}Novo</button></div>
+  return `<div class="card" id="combos"><div class="row between"><h3>${ic('star')} Combos e promoções</h3><button class="btn sm" id="addCombo">${ic('plus')}Novo</button></div>
     ${cs.length ? `<div class="list">${cs.map(c => `<div class="li"><div class="grow"><b>${esc(c.nome)}</b>${c.ativo ? '' : ' <span class="badge nevoa">pausado</span>'}
       <div class="small muted">${resumo(c)}</div></div>
       <button class="btn ghost icon-only" data-edc="${c.id}">${ic('edit')}</button><button class="btn ghost icon-only" data-delc="${c.id}">${ic('trash')}</button></div>`).join('')}</div>`
@@ -21,7 +21,7 @@ export function cartaoCombos() {
 export function ligarCombos(el) {
   const card = $('#combos', el);
   if (!card) return;
-  $('#addCombo', card).onclick = () => editarCombo(null);
+  const add = $('#addCombo', card) || document.getElementById('addCombo'); if (add) add.onclick = () => editarCombo(null);
   card.querySelectorAll('[data-edc]').forEach(b => b.onclick = () => editarCombo(S.combos.find(c => c.id === b.dataset.edc)));
   card.querySelectorAll('[data-delc]').forEach(b => b.onclick = async () => {
     const c = S.combos.find(x => x.id === b.dataset.delc);

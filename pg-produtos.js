@@ -1,5 +1,5 @@
 import { sb, S, q, cat, col, loc, prod, est, estTotal, estPorLocal, estoqueBaixo, atelie, locaisFixos, recarregarEstoque, recarregarProdutos, uploadFoto, canalNome } from './db.js';
-import { corBadge, ic, esc, money, num, toast, modal, confirmar, vazio, fotoHTML, parseNum, redimensionar, baixarArquivo, csv, dataHoraBR, qtyHTML, bindQty, $ } from './ui.js';
+import { corBadge, ic, esc, money, num, toast, modal, confirmar, vazio, fotoHTML, parseNum, redimensionar, baixarArquivo, csv, dataHoraBR, qtyHTML, bindQty, $, cabecalho } from './ui.js';
 import { abasProdutos, ligarAbas } from './pg-cadastros.js';
 import { etiquetaDe } from './pg-etiquetas.js';
 
@@ -36,14 +36,8 @@ export async function renderLista(el) {
   };
 
   el.innerHTML = `
-    <div class="page-head"><h1>Produtos</h1>
-      <div class="row">
-        <a class="btn sec sm" href="#/produzir">${ic('clipboard')}O que produzir</a>
-        <a class="btn sec sm" href="#/movimentar">${ic('swap')}Movimentar</a>
-        <a class="btn sec sm" href="#/etiquetas">${ic('qr')}Etiquetas</a>
-        <button class="btn sec sm" id="exp">${ic('download')}CSV</button>
-        <button class="btn sm" id="novo">${ic('plus')}Novo</button>
-      </div></div>
+    ${cabecalho({ titulo: 'Produtos', principal: { id: 'novo', icone: 'plus', texto: 'Novo produto' },
+      mais: [{ href: '#/movimentar', icone: 'swap', texto: 'Entrada / transferência' }, { href: '#/produzir', icone: 'clipboard', texto: 'O que produzir' }, { href: '#/etiquetas', icone: 'qr', texto: 'Etiquetas com QR' }, { id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
     ${abasProdutos('')}
     <div class="search field">${ic('search')}<input class="in" id="busca" placeholder="Buscar por nome, código, coleção..." value="${esc(filtro.busca)}"></div>
     <div class="chips field" id="chips">
@@ -80,10 +74,6 @@ export async function renderLista(el) {
   $('#novo', el).onclick = () => formProduto();
   $('#exp', el).onclick = exportarEstoque;
 
-  const fab = document.createElement('button');
-  fab.className = 'btn fab so-mobile'; fab.innerHTML = ic('plus'); fab.title = 'Novo produto';
-  fab.onclick = () => formProduto();
-  document.body.appendChild(fab);
 }
 
 function exportarEstoque() {
@@ -262,12 +252,8 @@ export async function renderDetalhe(el, id, vivo) {
   const porLocal = estPorLocal(p.id);
 
   el.innerHTML = `
-    <div class="page-head"><a class="btn ghost sm" href="#/produtos">${ic('back')}Produtos</a>
-      <div class="row">
-        <button class="btn sec sm" id="etq">${ic('qr')}Etiqueta</button>
-        <button class="btn sec sm" id="dup">${ic('copy')}Duplicar</button>
-        <button class="btn sec sm" id="ed">${ic('edit')}Editar</button>
-      </div></div>
+    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, principal: { id: 'ed', icone: 'edit', texto: 'Editar' },
+      mais: [{ id: 'etq', icone: 'qr', texto: 'Imprimir etiqueta' }, { id: 'dup', icone: 'copy', texto: 'Duplicar produto' }] })}
     <div class="grid g2 stack-sm" style="align-items:start">
       <div class="card" style="padding:0;overflow:hidden">${fotoHTML(p.foto_url, 'foto-det')}</div>
       <div class="stack">

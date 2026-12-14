@@ -1,7 +1,7 @@
 // Lixeira: o que foi excluído nos últimos 30 dias, com botão para desfazer.
 import { S, carregarTudo } from './db.js';
 import { listaLixeira, restaurarDaLixeira } from './localdb.js';
-import { ic, esc, toast, vazio, $ } from './ui.js';
+import { ic, esc, toast, vazio, $, cabecalho } from './ui.js';
 
 const TIPO = {
   produtos: 'Produto', vendas: 'Venda', eventos: 'Evento', despesas: 'Despesa', categorias: 'Categoria',
@@ -14,7 +14,7 @@ export function render(el) {
   const itens = itensLixeira();
   const dias = it => Math.max(0, 30 - Math.floor((Date.now() - new Date(it.excluido_em)) / 864e5));
   el.innerHTML = `
-    <div class="page-head"><div><a class="btn ghost sm" href="#/config">${ic('back')}Configurações</a><h1>Lixeira</h1></div></div>
+    ${cabecalho({ voltar: { href: '#/config', texto: 'Configurações' }, titulo: 'Lixeira' })}
     <p class="small muted" style="margin-top:0">O que vocês excluírem fica aqui por 30 dias. Restaurar traz de volta do jeito que estava, inclusive o estoque de uma venda.</p>
     <div class="card">${itens.length ? `<div class="list">${itens.map(it => `
       <div class="li"><div class="grow"><b>${esc(it.nome || TIPO[it.tabela] || it.tabela)}</b>

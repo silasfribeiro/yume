@@ -1,7 +1,8 @@
 // Encomendas: pedidos de clientes para entregar depois (com sinal, prazo e situação).
 // Ao entregar, vira uma venda normal (baixa o estoque e entra no faturamento).
 import { sb, S, q, prod, est, atelie, locaisFixos, recarregarEstoque, canalNome, pagNome } from './db.js';
-import { ic, esc, money, toast, modal, confirmar, vazio, parseNum, diaISO, dataBR, $ } from './ui.js';
+import { abasVendas } from './pg-vendas.js';
+import { cabecalho, ic, esc, money, toast, modal, confirmar, vazio, parseNum, diaISO, dataBR, $ } from './ui.js';
 
 export const SITUACAO = { aberta: 'A fazer', produzindo: 'Produzindo', pronta: 'Pronta', entregue: 'Entregue', cancelada: 'Cancelada' };
 const COR = { aberta: 'manteiga', produzindo: 'manteiga', pronta: '', entregue: 'nevoa', cancelada: 'nevoa' };
@@ -35,14 +36,14 @@ export async function render(el, _, vivo) {
   const aReceber = abertas.reduce((s, e) => s + totalEncomenda(e) - (Number(e.sinal) || 0), 0);
 
   el.innerHTML = `
-    <div class="page-head"><div><a class="btn ghost sm" href="#/vendas">${ic('back')}Vendas</a><h1>Encomendas</h1></div>
-      <button class="btn sm" id="nova">${ic('plus')}Nova encomenda</button></div>
+    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova encomenda' } })}
+    ${abasVendas('encomendas')}
     <div class="grid g3 stack-sm" style="margin-bottom:14px">
       <div class="stat hl"><div class="lbl">Em aberto</div><div class="num">${abertas.length}</div><div class="small">${abertas.filter(e => e.data_entrega && e.data_entrega < hoje()).length} atrasada(s)</div></div>
       <div class="stat"><div class="lbl">Para esta semana</div><div class="num">${abertas.filter(e => e.data_entrega && e.data_entrega <= diaISO(new Date(Date.now() + 7 * 864e5))).length}</div><div class="small">nos próximos 7 dias</div></div>
       <div class="stat"><div class="lbl">A receber</div><div class="num">${money(aReceber)}</div><div class="small">já descontando os sinais</div></div>
     </div>
-    <div class="tabs" id="filtro"><button data-f="abertas" class="${estado.filtro === 'abertas' ? 'on' : ''}">Em aberto</button><button data-f="fechadas" class="${estado.filtro === 'fechadas' ? 'on' : ''}">Entregues e canceladas</button></div>
+    <div class="seg" id="filtro"><button data-f="abertas" class="${estado.filtro === 'abertas' ? 'on' : ''}">Em aberto</button><button data-f="fechadas" class="${estado.filtro === 'fechadas' ? 'on' : ''}">Entregues e canceladas</button></div>
     <div class="card">${lista.length ? `<div class="list">${lista.map(e => `
       <div class="li" data-ab="${e.id}" style="cursor:pointer"><div class="grow"><b>${esc(e.cliente || 'Cliente')}</b> <span class="badge ${COR[e.status]}">${SITUACAO[e.status] || e.status}</span>
         <div class="small muted">${(e.itens || []).map(i => `${i.quantidade}× ${esc(prod(i.produto_id)?.nome || i.nome || 'item')}`).join(', ') || 'sem itens'}</div>

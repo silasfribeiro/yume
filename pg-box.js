@@ -1,5 +1,5 @@
 import { sb, S, q, todos, cat, col, prod, est, box, boxes, escolherBox, custosDoBox, atelie, vendasPeriodo, salvarConfig, confNum, carregarTudo, recarregarEstoque, pagNome } from './db.js';
-import { ic, esc, money, num, toast, modal, confirmar, vazio, loading, parseNum, diaISO, qtyHTML, bindQty, dataBR, $ } from './ui.js';
+import { ic, esc, money, num, toast, modal, confirmar, vazio, loading, parseNum, diaISO, qtyHTML, bindQty, dataBR, $, cabecalho } from './ui.js';
 import { seletorPeriodo, periodo } from './pg-vendas.js';
 import { prepararTransferencia, temPreset } from './pg-movimentar.js';
 import * as movimentar from './pg-movimentar.js';
@@ -26,11 +26,10 @@ function configBox(onSave) {
   });
 }
 
-const ABAS_BOX = [['', 'Resumo'], ['contagem', 'Contagem'], ['vender', 'Venda avulsa'], ['levar', 'Levar itens'], ['custos', 'Custos']];
+const ABAS_BOX = [['', 'Resumo'], ['contagem', 'Contagem'], ['vender', 'Vender'], ['levar', 'Levar ao Box'], ['custos', 'Custos']];
 function cabecalhoBox(B, aba) {
   const bs = boxes();
-  return `<div class="page-head"><div><h1>${esc(B.nome)}</h1><div class="small muted">O que vende e o que não vende no Box</div></div>
-      <button class="btn ghost sm" data-novo-box>${ic('plus')}Novo Box</button></div>
+  return `${cabecalho({ titulo: esc(B.nome), sub: 'O que vende e o que não vende no Box', mais: [{ icone: 'plus', texto: 'Novo Box', attrs: 'data-novo-box' }] })}
     ${bs.length > 1 ? `<div class="chips" data-qual-box style="margin-bottom:10px">${bs.map(b => `<button type="button" class="chip ${b.id === B.id ? 'on' : ''}" data-box="${b.id}">${esc(b.nome)}</button>`).join('')}</div>` : ''}
     <div class="tabs" data-abas-box>${ABAS_BOX.map(([k, n]) => `<button type="button" data-aba="${k}" class="${k === aba ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 }
@@ -116,7 +115,7 @@ export async function renderCustos(el) {
 
 export async function render(el, _, vivo) {
   const B = box(), A = atelie();
-  if (!B) { el.innerHTML = '<div class="page-head"><h1>Box</h1></div>' + vazio('Nenhum Box em funcionamento. Quando vocês tiverem um espaço num Box, cadastre aqui.', 'store', `<button class="btn" id="nb">${ic('plus')}Novo Box</button>`); $('#nb', el).onclick = novoBox; return; }
+  if (!B) { el.innerHTML = cabecalho({ titulo: 'Box' }) + vazio('Nenhum Box em funcionamento. Quando vocês tiverem um espaço num Box, cadastre aqui.', 'store', `<button class="btn" id="nb">${ic('plus')}Novo Box</button>`); $('#nb', el).onclick = novoBox; return; }
 
   el.innerHTML = `
     ${cabecalhoBox(B, '')}

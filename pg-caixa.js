@@ -1,5 +1,5 @@
 import { sb, S, q, cat, loc, est, prod, canalDoLocal, recarregarEstoque, pagNome } from './db.js';
-import { ic, esc, money, num, toast, modal, vazio, parseNum, $ } from './ui.js';
+import { ic, esc, money, num, toast, modal, vazio, parseNum, $, cabecalho } from './ui.js';
 import { aplicarCombos, textoCombos } from './combos.js';
 import { lerQR, acharProduto } from './qr.js';
 
@@ -26,12 +26,9 @@ export async function render(el, localId, vivo) {
   if (!vivo()) return;
 
   el.innerHTML = `
-    <div class="page-head"><a class="btn ghost sm" href="${voltar}">${ic('back')}Voltar</a></div>
-    <div class="row between" style="margin-bottom:12px">
-      <div><h1>Caixa rápido</h1><div class="muted">${esc(local.nome)}</div></div>
-      <div class="stat verde" style="padding:10px 14px;text-align:right"><div class="lbl">Vendido hoje</div><div class="num" id="tdia">${money(totalDia)}</div><div class="small" id="vdia">${vendasDia} venda(s)</div></div>
-    </div>
-    ${local.tipo === 'atelie' ? `<div class="tabs" id="canal" style="max-width:360px"><button data-c="atelie" class="on">Venda direta</button><button data-c="online">Loja online</button></div>` : ''}
+    ${cabecalho({ voltar: { href: voltar }, titulo: 'Caixa rápido', sub: esc(local.nome),
+      extra: `<div class="stat verde" style="padding:8px 14px;text-align:right"><div class="lbl">Vendido hoje</div><div class="num" id="tdia" style="font-size:1.2rem">${money(totalDia)}</div><div class="small" id="vdia">${vendasDia} venda(s)</div></div>` })}
+    ${local.tipo === 'atelie' ? `<div class="seg" id="canal"><button data-c="atelie" class="on">Venda direta</button><button data-c="online">Loja online</button></div>` : ''}
     <div class="row field" style="gap:8px;flex-wrap:nowrap"><div class="search grow" style="margin:0">${ic('search')}<input class="in" id="busca" placeholder="Buscar produto..."></div><button class="btn sec" id="lerQR" style="flex:none">${ic('qr')}Ler QR</button></div>
     <div class="chips field" id="chips"><button class="chip on" data-c="">Todos</button>${S.categorias.map(c => `<button class="chip" data-c="${c.id}">${esc(c.nome)}</button>`).join('')}</div>
     <div id="grade"></div><div style="height:90px"></div>`;

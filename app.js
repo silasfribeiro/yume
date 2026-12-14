@@ -72,10 +72,9 @@ function shell() {
       <a class="btn ghost icon-only" href="#/config" title="Configurações">${ic('sliders')}</a>
     </header>
     <nav class="bottom">${nav.map(([k, h, i, t]) => `<a href="${h}" data-k="${k}"><span class="pill">${ic(i)}</span>${t}</a>`).join('')}
-      <a href="#/config" data-k="config" class="so-desktop" style="display:none"><span class="pill">${ic('sliders')}</span>Configurações</a>
+      <a href="#/config" data-k="config" class="so-desktop"><span class="pill">${ic('sliders')}</span>Configurações</a>
     </nav>
     <main id="view"></main>`;
-  if (matchMedia('(min-width:900px)').matches) app.querySelector('.so-desktop').style.display = '';
   document.getElementById('syncBtn').onclick = tocarSync;
 }
 

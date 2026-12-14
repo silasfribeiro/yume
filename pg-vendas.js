@@ -1,6 +1,6 @@
 import { mostrarResumo } from './resumo.js';
 import { sb, S, q, loc, prod, cat, vendasPeriodo, canalNome, pagNome, recarregarEstoque, locaisFixos } from './db.js';
-import { ic, esc, money, num, toast, modal, confirmar, vazio, dataHoraBR, diaISO, baixarArquivo, csv, loading, $ } from './ui.js';
+import { ic, esc, money, num, toast, modal, confirmar, vazio, dataHoraBR, diaISO, baixarArquivo, csv, loading, $, cabecalho } from './ui.js';
 
 export function periodo(chave, ini, fim) {
   const h = new Date(); h.setHours(0, 0, 0, 0);
@@ -62,6 +62,12 @@ export async function venderComQRAqui() {
   });
 }
 
+/** Abas da área de Vendas (iguais nas três telas). */
+export function abasVendas(ativa) {
+  const abas = [['', 'Vendas'], ['encomendas', 'Encomendas'], ['despesas', 'Despesas e lucro']];
+  return `<div class="tabs">${abas.map(([k, n]) => `<button type="button" class="${k === ativa ? 'on' : ''}" onclick="location.hash='#/${k || 'vendas'}'">${n}</button>`).join('')}</div>`;
+}
+
 export function escolherLocalVenda() {
   const ls = S.locais.filter(l => l.ativo !== false);
   modal(`<div class="mh"><h2>Nova venda: onde?</h2><button class="btn ghost icon-only" data-close>${ic('x')}</button></div>
@@ -70,8 +76,9 @@ export function escolherLocalVenda() {
 
 export async function render(el, _, vivo) {
   el.innerHTML = `
-    <div class="page-head"><h1>Vendas</h1>
-      <div class="row"><a class="btn sec sm" href="#/encomendas">${ic('clipboard')}Encomendas</a><a class="btn sec sm" href="#/despesas">${ic('wallet')}Despesas e lucro</a><button class="btn sec sm" id="zapR">${ic('share')}Resumo</button><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sec sm" id="qrV">${ic('qr')}Vender com QR</button><button class="btn sm" id="nova">${ic('plus')}Nova venda</button></div></div>
+    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova venda' },
+      mais: [{ id: 'qrV', icone: 'qr', texto: 'Vender com QR' }, { id: 'zapR', icone: 'share', texto: 'Resumo para WhatsApp' }, { id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
+    ${abasVendas('')}
     <div class="row filtros-linha" style="align-items:flex-end;gap:10px">
       <div id="per"></div>
       <select class="in" id="fcanal" style="max-width:200px"><option value="">Todos os canais</option>${Object.entries(canalNome).map(([k, n]) => `<option value="${k}" ${estado.canal === k ? 'selected' : ''}>${n}</option>`).join('')}</select>

@@ -16,6 +16,7 @@ const P = {
   trend: '<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
   swap: '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>',
   edit: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4z"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
@@ -181,3 +182,44 @@ function niceStep(max) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 function abrev(v) { return v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0).replace('.', ',') + 'k' : String(v); }
+
+/**
+ * Cabeçalho padrão de todas as telas:
+ *   [‹ Voltar]            (só em telas de detalhe)
+ *   Título  [selo]        [⋯ Mais] [Ação principal]
+ *   subtítulo
+ * - principal: a ação mais importante da tela (no máximo uma).
+ * - mais: as outras ações; com uma só, ela aparece como botão; com duas ou mais, ficam no menu "Mais".
+ * Cada ação: { id | href, icone, texto, attrs }.
+ */
+export function cabecalho({ voltar = null, titulo = '', sub = '', selo = '', principal = null, mais = [], extra = '' } = {}) {
+  const attrs = a => `${a.id ? ` id="${a.id}"` : ''}${a.attrs ? ' ' + a.attrs : ''}`;
+  const botao = (a, cls) => a.href
+    ? `<a class="${cls}" href="${a.href}"${attrs(a)}>${a.icone ? ic(a.icone) : ''}${a.texto}</a>`
+    : `<button type="button" class="${cls}"${attrs(a)}>${a.icone ? ic(a.icone) : ''}${a.texto}</button>`;
+  const vol = voltar ? (voltar.href
+    ? `<a class="voltar" href="${voltar.href}">${ic('back')}${voltar.texto || 'Voltar'}</a>`
+    : `<button type="button" class="voltar" id="${voltar.id}">${ic('back')}${voltar.texto || 'Voltar'}</button>`) : '';
+  const lista = mais.filter(Boolean);
+  const menu = lista.length === 1 ? botao(lista[0], 'btn sec sm')
+    : lista.length ? `<div class="mais"><button type="button" class="btn sec sm" data-mais aria-haspopup="menu" aria-expanded="false">${ic('more')}<span>Mais</span></button>
+        <div class="mais-menu" role="menu" hidden>${lista.map(a => botao(a, 'mais-item')).join('')}</div></div>` : '';
+  const acoes = extra + menu + (principal ? botao(principal, 'btn sm') : '');
+  return `<div class="page-head">
+    <div class="ph-titulo">${vol}${titulo ? `<div class="row" style="gap:8px"><h1>${titulo}</h1>${selo}</div>` : ''}${sub ? `<div class="small muted">${sub}</div>` : ''}</div>
+    ${acoes ? `<div class="ph-acoes">${acoes}</div>` : ''}
+  </div>`;
+}
+
+// Menu "Mais" dos cabeçalhos: abre/fecha e fecha ao escolher, clicar fora ou apertar Esc.
+function fecharMenus(exceto) {
+  document.querySelectorAll('.mais-menu:not([hidden])').forEach(m => { if (m !== exceto) { m.hidden = true; m.previousElementSibling?.setAttribute('aria-expanded', 'false'); } });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mais]');
+  if (b) { const m = b.nextElementSibling; fecharMenus(m); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); return; }
+  if (e.target.closest('.mais-item')) setTimeout(() => fecharMenus(), 0);
+  else if (!e.target.closest('.mais-menu')) fecharMenus();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenus(); });
+window.addEventListener('hashchange', () => fecharMenus());

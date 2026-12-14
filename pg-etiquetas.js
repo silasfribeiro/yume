@@ -1,6 +1,6 @@
 // Etiquetas com QR code para imprimir (em folha A4 comum ou adesiva).
 import { S, cat, estTotal, prod } from './db.js';
-import { ic, esc, money, toast, vazio, $ } from './ui.js';
+import { ic, esc, money, toast, vazio, $, cabecalho } from './ui.js';
 import { codigoQR, svgQR } from './qr.js';
 
 const TAMANHOS = { p: { nome: 'Pequena (3,5 cm)', mm: 35 }, m: { nome: 'Média (5 cm)', mm: 50 }, g: { nome: 'Grande (7 cm)', mm: 70 } };
@@ -12,7 +12,7 @@ export function etiquetaDe(produtoId) { estado.qtd = { [produtoId]: 1 }; locatio
 export function render(el) {
   const ativos = S.produtos.filter(p => p.ativo);
   el.innerHTML = `
-    <div class="page-head"><div><a class="btn ghost sm" href="#/produtos">${ic('back')}Produtos</a><h1>Etiquetas com QR code</h1></div></div>
+    ${cabecalho({ voltar: { href: '#/produtos', texto: 'Produtos' }, titulo: 'Etiquetas com QR code' })}
     <p class="small muted" style="margin-top:0">Escolha quantas etiquetas de cada produto e imprima. No caixa, toque em <b>Ler QR</b> e aponte a câmera: o produto entra na venda na hora.
       O QR leva o código (SKU) do produto, quando ele tem; senão, um código interno do Yume.</p>
     <div class="card">

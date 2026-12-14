@@ -1,7 +1,7 @@
 // Despesas (material, embalagem, frete, transporte...) e o lucro real do período.
 import { sb, S, q, vendasPeriodo, confNum, box, custosDoBox } from './db.js';
-import { ic, esc, money, toast, modal, confirmar, vazio, parseNum, diaISO, baixarArquivo, csv, loading, $ } from './ui.js';
-import { periodo, seletorPeriodo } from './pg-vendas.js';
+import { ic, esc, money, toast, modal, confirmar, vazio, parseNum, diaISO, baixarArquivo, csv, loading, $, cabecalho } from './ui.js';
+import { periodo, seletorPeriodo, abasVendas } from './pg-vendas.js';
 
 export const CATEGORIAS_DESPESA = {
   material: 'Material / produção', embalagem: 'Embalagem', impressao: 'Impressão / gráfica', envio: 'Frete / envio',
@@ -42,8 +42,8 @@ const estado = { per: 'mes', ini: diaISO(new Date(Date.now() - 29 * 864e5)), fim
 
 export async function render(el, _, vivo) {
   el.innerHTML = `
-    <div class="page-head"><div><a class="btn ghost sm" href="#/vendas">${ic('back')}Vendas</a><h1>Despesas e lucro</h1></div>
-      <div class="row"><button class="btn sec sm" id="exp">${ic('download')}CSV</button><button class="btn sm" id="nova">${ic('plus')}Nova despesa</button></div></div>
+    ${cabecalho({ titulo: 'Vendas', principal: { id: 'nova', icone: 'plus', texto: 'Nova despesa' }, mais: [{ id: 'exp', icone: 'download', texto: 'Baixar planilha (CSV)' }] })}
+    ${abasVendas('despesas')}
     <div id="per"></div>
     <div id="res">${loading()}</div>`;
   let r = null;
